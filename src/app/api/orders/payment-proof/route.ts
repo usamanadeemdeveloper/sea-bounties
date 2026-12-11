@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@/lib/supabase/database.types';
 import { verifyPaymentReceiptImage } from '@/lib/ai/provider';
+import type { Database } from '@/lib/supabase/database.types';
+import { createClient } from '@supabase/supabase-js';
+import { NextResponse } from 'next/server';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -13,9 +13,10 @@ const ALLOWED_TYPES = new Set([
 
 function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return null;
-  return createClient<Database>(url, serviceKey, {
+  const secretKey =
+    process.env.SUPABASE_SECRET_KEY;
+  if (!url || !secretKey) return null;
+  return createClient<Database>(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

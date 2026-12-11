@@ -1,11 +1,11 @@
-import { createClient } from '@supabase/supabase-js';
-import { sendNotification, setVapidDetails } from 'web-push';
-import { z } from 'zod';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
-import type { Database } from '@/lib/supabase/database.types';
 import { generateAiCompletion } from '@/lib/ai/provider';
 import { formatWeight } from '@/lib/formatters/weight';
 import { claimProactiveAlertLock } from '@/lib/security/rateLimit';
+import type { Database } from '@/lib/supabase/database.types';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
+import { sendNotification, setVapidDetails } from 'web-push';
+import { z } from 'zod';
 
 const LOW_STOCK_GRAMS = 5000;
 const COOLDOWN_HOURS = 48;
@@ -35,9 +35,10 @@ export interface DispatchAlertsResult {
 
 async function getPrivilegedSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (url && serviceKey) {
-    return createClient<Database>(url, serviceKey, {
+  const secretKey =
+    process.env.SUPABASE_SECRET_KEY;
+  if (url && secretKey) {
+    return createClient<Database>(url, secretKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
   }

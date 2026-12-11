@@ -1,6 +1,8 @@
+import type { Database } from '@/lib/supabase/database.types';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 const subscribeSchema = z.object({
   endpoint: z.string().url(),
@@ -11,6 +13,18 @@ const subscribeSchema = z.object({
   customerPhone: z.string().trim().max(30).optional(),
   speciesId: z.string().uuid().optional(),
 });
+
+async function getPushClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const secretKey =
+    process.env.SUPABASE_SECRET_KEY;
+  if (url && secretKey) {
+    return createClient<Database>(url, secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return createSupabaseServerClient();
+}
 
 export async function POST(req: Request) {
   let body: unknown;
@@ -25,7 +39,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, message: 'Invalid push subscription.' }, { status: 400 });
   }
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = await getPushClient();
   if (!supabase) {
     return NextResponse.json({ ok: true, demo: true });
   }
