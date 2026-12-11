@@ -3,9 +3,9 @@
 import {
   createContext,
   useCallback,
-  useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import type { CartItem } from '../types/cart.types';
@@ -18,6 +18,63 @@ import {
 } from '../services/cart.service';
 
 const STORAGE_KEY = 'sea-bounties-cart-v1';
+const EMPTY_CART: CartItem[] = [];
+
+const listeners = new Set<() => void>();
+let cachedRaw: string | null | undefined;
+let cachedItems: CartItem[] = EMPTY_CART;
+
+function getCartSnapshot(): CartItem[] {
+  if (typeof window === 'undefined') return EMPTY_CART;
+  if (cachedRaw !== undefined) return cachedItems;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    cachedRaw = raw;
+    if (!raw) {
+      cachedItems = EMPTY_CART;
+      return cachedItems;
+    }
+    const parsed = persistedCartSchema.safeParse(JSON.parse(raw));
+    cachedItems = parsed.success ? parsed.data : EMPTY_CART;
+    return cachedItems;
+  } catch {
+    cachedRaw = null;
+    cachedItems = EMPTY_CART;
+    return EMPTY_CART;
+  }
+}
+
+function getServerCartSnapshot(): CartItem[] {
+  return EMPTY_CART;
+}
+
+function subscribeCartStore(listener: () => void) {
+  listeners.add(listener);
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === STORAGE_KEY) {
+      cachedRaw = undefined;
+      listener();
+    }
+  };
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
+
+function writeCartSnapshot(updater: (prev: CartItem[]) => CartItem[]) {
+  const next = updater(getCartSnapshot());
+  const raw = JSON.stringify(next);
+  cachedRaw = raw;
+  cachedItems = next;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, raw);
+  } catch {
+    // Keep in-memory state if localStorage is blocked or full
+  }
+  listeners.forEach((listener) => listener());
+}
 
 export interface CartContextValue {
   items: CartItem[];
@@ -35,55 +92,35 @@ export interface CartContextValue {
 export const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const items = useSyncExternalStore(
+    subscribeCartStore,
+    getCartSnapshot,
+    getServerCartSnapshot
+  );
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = persistedCartSchema.safeParse(JSON.parse(raw));
-        if (parsed.success) {
-          setItems(parsed.data);
-        }
-      }
-    } catch {
-      // Ignore malformed storage
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [items, hydrated]);
 
   const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
 
   const addItem = useCallback((incoming: CartItem) => {
-    setItems((prev) => upsertCartItem(prev, incoming));
+    writeCartSnapshot((prev) => upsertCartItem(prev, incoming));
   }, []);
 
   const updateWeight = useCallback(
     (batchId: string, cutOptionId: string, weightGrams: number) => {
-      setItems((prev) => updateCartItemWeight(prev, batchId, cutOptionId, weightGrams));
+      writeCartSnapshot((prev) =>
+        updateCartItemWeight(prev, batchId, cutOptionId, weightGrams)
+      );
     },
     []
   );
 
   const removeItem = useCallback((batchId: string, cutOptionId: string) => {
-    setItems((prev) => removeCartItem(prev, batchId, cutOptionId));
+    writeCartSnapshot((prev) => removeCartItem(prev, batchId, cutOptionId));
   }, []);
 
   const clearCart = useCallback(() => {
-    setItems([]);
+    writeCartSnapshot(() => EMPTY_CART);
   }, []);
 
   const subtotalPkr = useMemo(() => computeCartSubtotalPkr(items), [items]);

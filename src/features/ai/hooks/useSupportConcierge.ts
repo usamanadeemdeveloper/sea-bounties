@@ -15,94 +15,113 @@ export function useSupportConcierge() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isWaitingFirstToken, setIsWaitingFirstToken] = useState(false);
-  const [queuedPrompts, setQueuedPrompts] = useState<string[]>([]);
+  const [queuedCount, setQueuedCount] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isStreamingRef = useRef(false);
+  const queueRef = useRef<string[]>([]);
   const messagesRef = useRef<AiChatMessage[]>(messages);
-  messagesRef.current = messages;
+  const abortControllerRef = useRef<AbortController | null>(null);
 
-  const runStream = useCallback(async (text: string) => {
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  const runStream = useCallback(async (initialPrompt: string) => {
     isStreamingRef.current = true;
     setIsLoading(true);
-    setIsWaitingFirstToken(true);
-    setErrorMessage(null);
 
-    const nextMessages: AiChatMessage[] = [
-      ...messagesRef.current,
-      { role: 'user', content: text },
-    ];
-    setMessages(nextMessages);
+    let conversation = [...messagesRef.current];
+    let currentPrompt: string | undefined = initialPrompt;
 
     try {
-      const res = await fetch('/api/ai/support', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages.slice(-10) }),
-      });
+      while (currentPrompt) {
+        setIsWaitingFirstToken(true);
+        setErrorMessage(null);
 
-      if (!res.ok || !res.body) {
-        let message = 'Could not get a reply right now.';
+        const nextMessages: AiChatMessage[] = [
+          ...conversation,
+          { role: 'user', content: currentPrompt },
+        ];
+        conversation = nextMessages;
+        setMessages(nextMessages);
+
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+
         try {
-          const errJson = (await res.json()) as { message?: string };
-          if (errJson.message) message = errJson.message;
-        } catch {
-          // Ignore non-JSON error
-        }
-        setErrorMessage(message);
-        return;
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let accumulated = '';
-      let addedBubble = false;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        if (!chunk) continue;
-
-        accumulated += chunk;
-        if (!addedBubble) {
-          addedBubble = true;
-          setIsWaitingFirstToken(false);
-          setMessages((prev) => [...prev, { role: 'assistant', content: accumulated }]);
-        } else {
-          setMessages((prev) => {
-            const updated = [...prev];
-            const lastIdx = updated.length - 1;
-            if (lastIdx >= 0 && updated[lastIdx]?.role === 'assistant') {
-              updated[lastIdx] = { role: 'assistant', content: accumulated };
-            }
-            return updated;
+          const res = await fetch('/api/ai/support', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messages: nextMessages.slice(-10) }),
+            signal: controller.signal,
           });
-        }
-      }
 
-      if (!addedBubble) {
-        setErrorMessage('Received an empty reply. Please try again.');
+          if (!res.ok || !res.body) {
+            let message = 'Could not get a reply right now.';
+            try {
+              const errJson = (await res.json()) as { message?: string };
+              if (errJson.message) message = errJson.message;
+            } catch {
+              // Ignore non-JSON error
+            }
+            setErrorMessage(message);
+          } else {
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let accumulated = '';
+            let addedBubble = false;
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              const chunk = decoder.decode(value, { stream: true });
+              if (!chunk) continue;
+
+              accumulated += chunk;
+              if (!addedBubble) {
+                addedBubble = true;
+                setIsWaitingFirstToken(false);
+                conversation = [...conversation, { role: 'assistant', content: accumulated }];
+                setMessages(conversation);
+              } else {
+                const updated = [...conversation];
+                const lastIdx = updated.length - 1;
+                if (lastIdx >= 0 && updated[lastIdx]?.role === 'assistant') {
+                  updated[lastIdx] = { role: 'assistant', content: accumulated };
+                }
+                conversation = updated;
+                setMessages(conversation);
+              }
+            }
+
+            if (!addedBubble && !controller.signal.aborted) {
+              setErrorMessage('Received an empty reply. Please try again.');
+            }
+          }
+        } catch (err: unknown) {
+          if (err instanceof DOMException && err.name === 'AbortError') {
+            break;
+          }
+          setErrorMessage('Network error. Please try again.');
+        }
+
+        currentPrompt = queueRef.current.shift();
+        setQueuedCount(queueRef.current.length);
       }
-    } catch {
-      setErrorMessage('Network error. Please try again.');
     } finally {
+      abortControllerRef.current = null;
       isStreamingRef.current = false;
       setIsWaitingFirstToken(false);
       setIsLoading(false);
     }
   }, []);
-
-  // Automatically process queued messages one-by-one when current stream ends
-  useEffect(() => {
-    if (!isLoading && queuedPrompts.length > 0 && !isStreamingRef.current) {
-      const [nextPrompt, ...rest] = queuedPrompts;
-      setQueuedPrompts(rest);
-      if (nextPrompt) {
-        void runStream(nextPrompt);
-      }
-    }
-  }, [isLoading, queuedPrompts, runStream]);
 
   const sendMessage = useCallback(
     async (customText?: string) => {
@@ -111,7 +130,8 @@ export function useSupportConcierge() {
       if (!customText) setInput('');
 
       if (isStreamingRef.current) {
-        setQueuedPrompts((prev) => [...prev, text]);
+        queueRef.current.push(text);
+        setQueuedCount(queueRef.current.length);
         return;
       }
 
@@ -128,7 +148,7 @@ export function useSupportConcierge() {
     setInput,
     isLoading,
     isWaitingFirstToken,
-    queuedCount: queuedPrompts.length,
+    queuedCount,
     errorMessage,
     sendMessage,
   };

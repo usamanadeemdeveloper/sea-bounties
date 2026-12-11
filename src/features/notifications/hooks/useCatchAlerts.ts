@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useToast } from '@/components/ui/ToastContext';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
@@ -15,30 +15,46 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
+const emptySubscribe = () => () => {};
+
+function getPushSupportedSnapshot(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY)
+  );
+}
+
 export function useCatchAlerts(options?: { customerPhone?: string; speciesId?: string }) {
-  const [isSupported, setIsSupported] = useState(false);
+  const customerPhone = options?.customerPhone;
+  const speciesId = options?.speciesId;
+
+  const isSupported = useSyncExternalStore(
+    emptySubscribe,
+    getPushSupportedSnapshot,
+    () => false
+  );
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const { showToast } = useToast();
 
   useEffect(() => {
-    const supported =
-      typeof window !== 'undefined' &&
-      'serviceWorker' in navigator &&
-      'PushManager' in window &&
-      Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
-
-    setIsSupported(supported);
-    if (!supported) return;
+    if (!isSupported) return;
+    let cancelled = false;
 
     navigator.serviceWorker
       .getRegistration('/sw.js')
       .then((reg) => reg?.pushManager.getSubscription())
       .then((sub) => {
-        if (sub) setIsSubscribed(true);
+        if (!cancelled && sub) setIsSubscribed(true);
       })
       .catch(() => {});
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSupported]);
 
   const enableAlerts = useCallback(async () => {
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -70,8 +86,8 @@ export function useCatchAlerts(options?: { customerPhone?: string; speciesId?: s
             p256dh: json.keys?.p256dh ?? '',
             auth: json.keys?.auth ?? '',
           },
-          customerPhone: options?.customerPhone,
-          speciesId: options?.speciesId,
+          customerPhone,
+          speciesId,
         }),
       });
 
@@ -87,7 +103,7 @@ export function useCatchAlerts(options?: { customerPhone?: string; speciesId?: s
     } finally {
       setIsPending(false);
     }
-  }, [isPending, isSupported, options?.customerPhone, options?.speciesId, showToast]);
+  }, [isPending, isSupported, customerPhone, speciesId, showToast]);
 
   return {
     isSupported,

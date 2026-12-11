@@ -23,7 +23,10 @@ export function useAdminActionForm(
   const { showToast } = useToast();
   const lastStateRef = useRef<AdminActionState>(INITIAL_STATE);
   const onSuccessRef = useRef(options?.onSuccess);
-  onSuccessRef.current = options?.onSuccess;
+
+  useEffect(() => {
+    onSuccessRef.current = options?.onSuccess;
+  }, [options?.onSuccess]);
 
   useEffect(() => {
     if (state === lastStateRef.current) return;
