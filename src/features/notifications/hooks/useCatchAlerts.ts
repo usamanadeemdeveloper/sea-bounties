@@ -1,0 +1,98 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useToast } from '@/components/ui/ToastContext';
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+export function useCatchAlerts(options?: { customerPhone?: string; speciesId?: string }) {
+  const [isSupported, setIsSupported] = useState(false);
+  const [isSubscribed, setIsSubscribed] = useState(false);
+  const [isPending, setIsPending] = useState(false);
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    const supported =
+      typeof window !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      'PushManager' in window &&
+      Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
+
+    setIsSupported(supported);
+    if (!supported) return;
+
+    navigator.serviceWorker
+      .getRegistration('/sw.js')
+      .then((reg) => reg?.pushManager.getSubscription())
+      .then((sub) => {
+        if (sub) setIsSubscribed(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  const enableAlerts = useCallback(async () => {
+    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    if (!publicKey || !isSupported || isPending) return;
+
+    setIsPending(true);
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        showToast('Please allow notifications in your browser to get catch alerts.', 'error');
+        return;
+      }
+
+      const registration = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+
+      const json = subscription.toJSON();
+      const res = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          endpoint: subscription.endpoint,
+          keys: {
+            p256dh: json.keys?.p256dh ?? '',
+            auth: json.keys?.auth ?? '',
+          },
+          customerPhone: options?.customerPhone,
+          speciesId: options?.speciesId,
+        }),
+      });
+
+      if (!res.ok) {
+        showToast('Could not save notification preference.', 'error');
+        return;
+      }
+
+      setIsSubscribed(true);
+      showToast('Fresh catch & low-stock alerts enabled!', 'success');
+    } catch {
+      showToast('Could not enable push alerts on this device.', 'error');
+    } finally {
+      setIsPending(false);
+    }
+  }, [isPending, isSupported, options?.customerPhone, options?.speciesId, showToast]);
+
+  return {
+    isSupported,
+    isSubscribed,
+    isPending,
+    enableAlerts,
+  };
+}

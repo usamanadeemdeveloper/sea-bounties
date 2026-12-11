@@ -1,0 +1,12 @@
+<svg viewBox="0 0 800 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="800" height="500" fill="#082942"/>
+  <path d="M0 360 Q 200 320 400 360 T 800 360 L 800 500 L 0 500 Z" fill="#0d4166"/>
+  <path d="M0 410 Q 200 375 400 410 T 800 410 L 800 500 L 0 500 Z" fill="#0f7490" opacity="0.5"/>
+  <ellipse cx="400" cy="230" rx="145" ry="62" fill="#e0f4f8"/>
+  <polygon points="530,230 615,175 600,230 615,285" fill="#1496b5"/>
+  <circle cx="305" cy="218" r="10" fill="#041827"/>
+  <path d="M350 185 Q 370 230 350 275" stroke="#0f7490" stroke-width="4" stroke-linecap="round"/>
+  <text x="400" y="455" text-anchor="middle" fill="#e0f4f8" font-family="sans-serif" font-size="22" font-weight="600">
+    Karachi Fresh Morning Catch
+  </text>
+</svg>

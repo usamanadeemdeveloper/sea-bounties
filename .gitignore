@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js build output
+.next/
+out/
+
+# Local environment secrets
+.env
+.env*.local
+
+# TypeScript & logs
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+pnpm-debug.log*
+npm-debug.log*
+
+# macOS
+.DS_Store
