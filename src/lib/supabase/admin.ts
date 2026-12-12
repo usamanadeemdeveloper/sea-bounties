@@ -2,10 +2,10 @@ import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
-export const DEFAULT_OWNER_EMAIL = 'usamanadeemparacha@gmail.com';
-
 export function isDefaultOwnerEmail(email?: string | null): boolean {
-  return email?.trim().toLowerCase() === DEFAULT_OWNER_EMAIL;
+  const owner = process.env.ADMIN_OWNER_EMAIL?.trim().toLowerCase();
+  const candidate = email?.trim().toLowerCase();
+  return Boolean(owner && candidate && owner === candidate);
 }
 
 /**

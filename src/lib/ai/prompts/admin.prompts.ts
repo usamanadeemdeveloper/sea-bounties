@@ -20,7 +20,7 @@ export function buildSpeciesAutofillPrompt({
   return `You are a Karachi seafood catalog specialist for Sea Bounties.
 Given a fish or seafood name, return ONLY a valid JSON object matching this exact schema:
 {
-  "localName": "Local Karachi Urdu/Sindhi market name, e.g. Sufaid Paplet or Kala Paplet",
+  "localName": "Authentic Karachi fish market (Keamari/Hyderi) Urdu or Sindhi name—never a literal word-for-word translation (e.g. White Pomfret -> Sufaid Paplet, Black Pomfret -> Kala Paplet, Red Snapper -> Heera, Kingfish -> Surmai, Indian Salmon -> Rawas, Croaker -> Mushka, Sea Bream -> Dandia, Emperor -> Mulla, Prawns -> Jhinga)",
   "originWaters": "Origin waters, e.g. Arabian Sea (Karachi Coast)",
   "tasteProfile": "Short 4-8 word culinary taste & texture summary",
   "description": "Concise 1-2 sentence storefront & SEO description for Karachi buyers (max 220 chars)",

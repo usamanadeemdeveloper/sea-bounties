@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SupportConciergeEndpoint } from '@/features/ai/schemas/ai.schema';
 import { API_ENDPOINTS } from '@/lib/api/endpoints';
 import { HttpError, httpClient } from '@/lib/api/httpClient';
 import type { AiChatMessage } from '@/lib/ai/provider';
+import { SupportConciergeEndpoint } from '../types/ai.types';
 
 const INITIAL_MESSAGE: AiChatMessage = {
   role: 'assistant',

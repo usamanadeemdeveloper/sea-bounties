@@ -1,11 +1,10 @@
-import { unstable_cache } from 'next/cache';
 import { createSupabasePublicClient } from '@/lib/supabase/server';
+import { unstable_cache } from 'next/cache';
 import type {
   CatchBatchItem,
   CategoryInfo,
   DeliverySlotOption,
   DeliveryZone,
-  LocaleTranslationsMap,
   PaymentMethodOption,
   StoreSettings,
 } from '../types/catalog.types';
@@ -17,7 +16,16 @@ import {
   FALLBACK_STORE_SETTINGS,
   FALLBACK_ZONES,
 } from './catalog.fallbacks';
-import { BATCH_SELECT, mapBatchRow, type RawBatchRow } from './catalog.mappers';
+import {
+  BATCH_SELECT,
+  mapBatchRow,
+  mapCategoryRow,
+  mapPaymentMethodRow,
+  mapSlotRow,
+  mapStoreSettingsRow,
+  mapZoneRow,
+  type RawBatchRow,
+} from './catalog.mappers';
 
 export const DAILY_CATCH_CACHE_TAG = 'daily-catch';
 
@@ -67,15 +75,7 @@ async function fetchActiveCategoriesUncached(): Promise<CategoryInfo[]> {
 
   if (error || !data || data.length === 0) return FALLBACK_CATEGORIES;
 
-  return data.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    name: c.name,
-    description: c.description,
-    sortOrder: c.sort_order,
-    isActive: c.is_active,
-    translations: (c.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapCategoryRow);
 }
 
 export const getActiveCategories = unstable_cache(
@@ -97,15 +97,7 @@ async function fetchActiveDeliveryZonesUncached(): Promise<DeliveryZone[]> {
 
   if (error || !data || data.length === 0) return FALLBACK_ZONES;
 
-  return data.map((z) => ({
-    id: z.id,
-    slug: z.slug,
-    name: z.name,
-    feePkr: z.fee_pkr,
-    freeAbovePkr: z.free_above_pkr,
-    estimatedWindow: z.estimated_window,
-    translations: (z.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapZoneRow);
 }
 
 export const getActiveDeliveryZones = unstable_cache(
@@ -127,13 +119,7 @@ async function fetchActiveDeliverySlotsUncached(): Promise<DeliverySlotOption[]>
 
   if (error || !data || data.length === 0) return FALLBACK_SLOTS;
 
-  return data.map((s) => ({
-    id: s.id,
-    slug: s.slug,
-    label: s.label,
-    sortOrder: s.sort_order,
-    translations: (s.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapSlotRow);
 }
 
 export const getActiveDeliverySlots = unstable_cache(
@@ -154,11 +140,7 @@ async function fetchStoreSettingsUncached(): Promise<StoreSettings> {
 
   if (error || !data) return FALLBACK_STORE_SETTINGS;
 
-  return {
-    heroBadgeText: data.hero_badge_text,
-    harborNotice: data.harbor_notice,
-    isStoreOpen: data.is_store_open,
-  };
+  return mapStoreSettingsRow(data);
 }
 
 export const getStoreSettings = unstable_cache(
@@ -182,18 +164,7 @@ async function fetchActivePaymentMethodsUncached(): Promise<PaymentMethodOption[
 
   if (error || !data || data.length === 0) return FALLBACK_PAYMENT_METHODS;
 
-  return data.map((pm) => ({
-    id: pm.id,
-    slug: pm.slug,
-    label: pm.label,
-    description: pm.description,
-    requiresProof: pm.requires_proof,
-    accountTitle: pm.account_title,
-    accountNumber: pm.account_number,
-    instructions: pm.instructions,
-    sortOrder: pm.sort_order,
-    translations: (pm.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapPaymentMethodRow);
 }
 
 export const getActivePaymentMethods = unstable_cache(

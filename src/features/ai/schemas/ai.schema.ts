@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ORDER_STATUSES } from '@/lib/supabase/database.types';
 
 export const adminCopilotRequestSchema = z.object({
   mode: z.enum(['command', 'autofill_species']),
@@ -14,14 +15,9 @@ const batchPlanItemSchema = z.object({
 });
 
 export const adminCopilotPlanSchema = z.discriminatedUnion('action', [
-  z.object({
+  batchPlanItemSchema.extend({
     action: z.literal('launch_batch'),
     summary: z.string(),
-    speciesId: z.string().min(1),
-    speciesName: z.string().min(1),
-    harborSource: z.string().min(2),
-    pricePerKgPkr: z.coerce.number().int().min(300).max(50000),
-    totalGrams: z.coerce.number().int().min(500).max(500000),
   }),
   z.object({
     action: z.literal('launch_batches'),
@@ -33,14 +29,7 @@ export const adminCopilotPlanSchema = z.discriminatedUnion('action', [
     summary: z.string(),
     orderId: z.string().min(1),
     orderCode: z.string().min(1),
-    status: z.enum([
-      'pending',
-      'confirmed',
-      'cleaning',
-      'out_for_delivery',
-      'delivered',
-      'cancelled',
-    ]),
+    status: z.enum(ORDER_STATUSES),
   }),
   z.object({
     action: z.literal('toggle_store'),
@@ -54,8 +43,6 @@ export const adminCopilotPlanSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
-export type AdminCopilotPlan = z.infer<typeof adminCopilotPlanSchema>;
-
 export const speciesAutofillSchema = z.object({
   localName: z.string().min(2),
   originWaters: z.string().min(2),
@@ -64,8 +51,6 @@ export const speciesAutofillSchema = z.object({
   suggestedCategoryId: z.string().optional(),
   suggestedCutIds: z.array(z.string()).optional(),
 });
-
-export type SpeciesAutofillResult = z.infer<typeof speciesAutofillSchema>;
 
 export const supportChatRequestSchema = z.object({
   messages: z
@@ -78,59 +63,3 @@ export const supportChatRequestSchema = z.object({
     .min(1)
     .max(12),
 });
-
-import type { ApiEndpointContract } from '@/lib/api/httpClient';
-
-export interface AdminAutofillSpeciesRequest {
-  mode: 'autofill_species';
-  prompt: string;
-}
-
-export interface AdminAutofillSpeciesResponse {
-  ok: boolean;
-  provider?: 'gemini' | 'groq';
-  data?: SpeciesAutofillResult;
-}
-
-export type AdminAutofillSpeciesEndpoint = ApiEndpointContract<
-  AdminAutofillSpeciesRequest,
-  AdminAutofillSpeciesResponse
->;
-
-export interface AdminCopilotCommandRequest {
-  mode: 'command';
-  prompt: string;
-}
-
-export interface AdminCopilotCommandResponse {
-  ok: boolean;
-  provider?: 'gemini' | 'groq';
-  plan?: AdminCopilotPlan;
-  message?: string;
-}
-
-export type AdminCopilotCommandEndpoint = ApiEndpointContract<
-  AdminCopilotCommandRequest,
-  AdminCopilotCommandResponse
->;
-
-export interface SupportConciergeRequest {
-  messages: Array<{
-    role: 'user' | 'assistant';
-    content: string;
-  }>;
-}
-
-export type SupportConciergeEndpoint = ApiEndpointContract<
-  SupportConciergeRequest,
-  ReadableStream<Uint8Array>
->;
-
-export interface VoiceTranscribeResponse {
-  ok: boolean;
-  provider?: 'gemini' | 'groq';
-  transcript?: string;
-  message?: string;
-}
-
-export type VoiceTranscribeEndpoint = ApiEndpointContract<FormData, VoiceTranscribeResponse>;

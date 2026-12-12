@@ -1,7 +1,6 @@
 import 'server-only';
 import {
   createSupabaseAdminClient,
-  DEFAULT_OWNER_EMAIL,
   isDefaultOwnerEmail,
 } from '@/lib/supabase/admin';
 import type { AdminTeamMember } from '../types/team.types';
@@ -12,7 +11,7 @@ export async function getAdminTeamMembers(): Promise<AdminTeamMember[]> {
     return [
       {
         id: 'demo-owner',
-        email: DEFAULT_OWNER_EMAIL,
+        email: process.env.ADMIN_OWNER_EMAIL ?? 'abc@example.com',
         fullName: 'Usama Nadeem (Demo)',
         provider: 'google',
         isAdmin: true,

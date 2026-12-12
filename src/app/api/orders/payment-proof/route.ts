@@ -3,7 +3,8 @@ import { API_ROUTE_POLICIES } from '@/lib/api/routePolicies';
 import { apiErrorResponse, withApiHandler } from '@/lib/api/withApiHandler';
 import { AppError, NotFoundError } from '@/lib/errors/appError';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import type { Database } from '@/lib/supabase/database.types';
+import type { PaymentStatus } from '@/features/orders/types/order.types';
+
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -111,8 +112,7 @@ export const POST = withApiHandler(API_ROUTE_POLICIES.paymentProof, async ({ req
     methodLabel: methodRow?.label ?? order.payment_method,
   });
 
-  let nextPaymentStatus: Database['public']['Tables']['orders']['Row']['payment_status'] =
-    'proof_submitted';
+  let nextPaymentStatus: PaymentStatus = 'proof_submitted';
   let aiNote = 'Screenshot uploaded. Awaiting harbor team check.';
 
   if (aiResult) {

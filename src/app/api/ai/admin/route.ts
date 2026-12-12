@@ -35,7 +35,6 @@ export const POST = withApiHandler(API_ROUTE_POLICIES.aiAdmin, async ({ body }) 
       schema: speciesAutofillSchema,
       invalidSchemaMessage: 'AI returned incomplete species data.',
       parseErrorMessage: 'Could not parse AI species response.',
-      preferredProvider: 'groq',
       temperature: 0.2,
       maxTokens: 800,
     });

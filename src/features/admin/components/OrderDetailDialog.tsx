@@ -1,11 +1,13 @@
 'use client';
 
 import { MapPin, Phone, ShieldCheck, Truck } from 'lucide-react';
-import type {
-  AdminOrderSummary,
-  OrderStatus,
-  PaymentStatus,
-} from '@/features/orders/types/order.types';
+import {
+  getOrderStatusBadge,
+  getPaymentStatusBadge,
+  ORDER_STATUS_OPTIONS,
+  PAYMENT_STATUS_OPTIONS,
+} from "@/features/orders/lib/orderStatus";
+import type { AdminOrderSummary } from "@/features/orders/types/order.types";
 import { useOrderStatusForm } from '../hooks/useOrderStatusForm';
 import { formatPkr } from '@/lib/formatters/currency';
 import { formatWeight } from '@/lib/formatters/weight';
@@ -30,63 +32,22 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 
-export const ORDER_STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
-  { value: 'pending', label: 'Pending' },
-  { value: 'confirmed', label: 'Confirmed' },
-  { value: 'cleaning', label: 'Cleaning & Cutting' },
-  { value: 'out_for_delivery', label: 'Out for Delivery' },
-  { value: 'delivered', label: 'Delivered' },
-  { value: 'cancelled', label: 'Cancelled' },
-];
-
-export const PAYMENT_STATUS_OPTIONS: { value: PaymentStatus; label: string }[] = [
-  { value: 'unpaid', label: 'Unpaid' },
-  { value: 'proof_submitted', label: 'Proof Submitted' },
-  { value: 'ai_verified', label: 'AI Pre-Verified' },
-  { value: 'needs_review', label: 'Needs Review' },
-  { value: 'paid', label: 'Paid (Confirmed)' },
-];
-
-export function getOrderStatusBadge(status: OrderStatus) {
-  switch (status) {
-    case 'cancelled':
-      return { label: 'Cancelled', variant: 'coral' as const };
-    case 'pending':
-      return { label: 'Pending', variant: 'sand' as const };
-    case 'confirmed':
-      return { label: 'Confirmed', variant: 'ocean' as const };
-    case 'cleaning':
-      return { label: 'Cleaning & Cutting', variant: 'ocean' as const };
-    case 'out_for_delivery':
-      return { label: 'Out for Delivery', variant: 'ocean' as const };
-    case 'delivered':
-      return { label: 'Delivered', variant: 'ocean' as const };
-  }
-}
-
-export function getPaymentStatusBadge(status: PaymentStatus) {
-  switch (status) {
-    case 'paid':
-      return { label: 'Paid', variant: 'ocean' as const };
-    case 'ai_verified':
-      return { label: 'AI Verified', variant: 'ocean' as const };
-    case 'proof_submitted':
-      return { label: 'Proof Sent', variant: 'sand' as const };
-    case 'needs_review':
-      return { label: 'Needs Review', variant: 'coral' as const };
-    case 'unpaid':
-    default:
-      return { label: 'Unpaid', variant: 'sand' as const };
-  }
-}
-
 interface OrderDetailDialogProps {
   order: AdminOrderSummary | null;
   onOpenChange: (open: boolean) => void;
 }
 
-export function OrderDetailDialog({ order, onOpenChange }: OrderDetailDialogProps) {
-  const { state, formAction, isPending } = useOrderStatusForm(() => onOpenChange(false));
+export function OrderDetailDialog({
+  order,
+  onOpenChange,
+}: OrderDetailDialogProps) {
+  const { state, formAction, isPending } = useOrderStatusForm(() =>
+    onOpenChange(false),
+  );
+  const orderBadge = order ? getOrderStatusBadge(order.status) : null;
+  const paymentBadge = order
+    ? getPaymentStatusBadge(order.paymentStatus)
+    : null;
 
   return (
     <Dialog open={order !== null} onOpenChange={onOpenChange}>
@@ -98,16 +59,20 @@ export function OrderDetailDialog({ order, onOpenChange }: OrderDetailDialogProp
                 <DialogTitle className="text-lg font-extrabold text-ocean-950">
                   {order.orderCode}
                 </DialogTitle>
-                <Badge variant={getOrderStatusBadge(order.status).variant}>
-                  {getOrderStatusBadge(order.status).label}
-                </Badge>
-                <Badge variant={getPaymentStatusBadge(order.paymentStatus).variant}>
-                  {getPaymentStatusBadge(order.paymentStatus).label}
-                </Badge>
+                {orderBadge && (
+                  <Badge variant={orderBadge.variant}>{orderBadge.label}</Badge>
+                )}
+                {paymentBadge && (
+                  <Badge variant={paymentBadge.variant}>
+                    {paymentBadge.label}
+                  </Badge>
+                )}
               </div>
               <DialogDescription className="text-xs text-ocean-900/70">
-                {order.paymentMethod.replaceAll('_', ' ').toUpperCase()} · Total{' '}
-                <strong className="text-ocean-950">{formatPkr(order.totalPkr)}</strong>
+                {order.paymentMethod.replaceAll("_", " ").toUpperCase()} · Total{" "}
+                <strong className="text-ocean-950">
+                  {formatPkr(order.totalPkr)}
+                </strong>
               </DialogDescription>
             </DialogHeader>
 
@@ -115,7 +80,9 @@ export function OrderDetailDialog({ order, onOpenChange }: OrderDetailDialogProp
               {/* Customer & Delivery Info */}
               <div className="space-y-2 rounded-xl border border-sand-200 bg-sand-50/70 p-3.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-ocean-950">{order.customerName}</span>
+                  <span className="font-bold text-ocean-950">
+                    {order.customerName}
+                  </span>
                   <a
                     href={`tel:${order.customerPhone}`}
                     className="inline-flex items-center gap-1 font-semibold text-ocean-800 hover:underline"
@@ -127,8 +94,8 @@ export function OrderDetailDialog({ order, onOpenChange }: OrderDetailDialogProp
                 <p className="flex items-start gap-1.5 text-ocean-900/80">
                   <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ocean-600" />
                   <span>
-                    <strong className="text-ocean-950">{order.zoneName}</strong> —{' '}
-                    {order.deliveryAddress}
+                    <strong className="text-ocean-950">{order.zoneName}</strong>{" "}
+                    — {order.deliveryAddress}
                   </span>
                 </p>
                 <p className="flex items-center gap-1.5 text-ocean-900/75">
@@ -178,7 +145,9 @@ export function OrderDetailDialog({ order, onOpenChange }: OrderDetailDialogProp
                       className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
                     >
                       <div>
-                        <p className="font-semibold text-ocean-950">{item.speciesName}</p>
+                        <p className="font-semibold text-ocean-950">
+                          {item.speciesName}
+                        </p>
                         <p className="text-ocean-900/65">
                           {item.cutLabel} · {formatWeight(item.weightGrams)}
                         </p>
@@ -197,7 +166,7 @@ export function OrderDetailDialog({ order, onOpenChange }: OrderDetailDialogProp
               <form key={order.id} action={formAction} className="space-y-4">
                 <input type="hidden" name="orderId" value={order.id} />
 
-                {state.status === 'error' && state.message && (
+                {state.status === "error" && state.message && (
                   <p className="rounded-xl bg-coral-500/10 px-3 py-2 text-xs font-medium text-coral-600">
                     {state.message}
                   </p>
@@ -258,8 +227,12 @@ export function OrderDetailDialog({ order, onOpenChange }: OrderDetailDialogProp
                   >
                     Close
                   </Button>
-                  <Button type="submit" disabled={isPending} className="w-full sm:w-auto">
-                    {isPending ? 'Updating...' : 'Save Order Update'}
+                  <Button
+                    type="submit"
+                    disabled={isPending}
+                    className="w-full sm:w-auto"
+                  >
+                    {isPending ? "Updating..." : "Save Order Update"}
                   </Button>
                 </DialogFooter>
               </form>

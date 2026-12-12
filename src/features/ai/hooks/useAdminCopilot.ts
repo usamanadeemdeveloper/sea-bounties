@@ -8,10 +8,7 @@ import { updateStoreSettingsAction } from '@/features/admin/actions/settings.act
 import { API_ENDPOINTS } from '@/lib/api/endpoints';
 import { HttpError, httpClient } from '@/lib/api/httpClient';
 import { useToast } from '@/components/ui/ToastContext';
-import type {
-  AdminCopilotCommandEndpoint,
-  AdminCopilotPlan,
-} from '../schemas/ai.schema';
+import { AdminCopilotCommandEndpoint, AdminCopilotPlan } from '../types/ai.types';
 
 export function useAdminCopilot(storeSettings: StoreSettings) {
   const [open, setOpen] = useState(false);

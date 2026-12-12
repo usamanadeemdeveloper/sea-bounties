@@ -5,11 +5,11 @@ import type {
   CutOption,
   DeliverySlotOption,
   DeliveryZone,
-  LocaleTranslationsMap,
   PaymentMethodOption,
   SpeciesInfo,
 } from '../types/catalog.types';
 import {
+  asActive,
   FALLBACK_BATCHES,
   FALLBACK_CATEGORIES,
   FALLBACK_CUTS,
@@ -17,12 +17,23 @@ import {
   FALLBACK_SLOTS,
   FALLBACK_ZONES,
 } from './catalog.fallbacks';
-import { BATCH_SELECT, mapBatchRow, type RawBatchRow } from './catalog.mappers';
+import {
+  BATCH_SELECT,
+  mapBatchRow,
+  mapCategoryRow,
+  mapCutRow,
+  mapPaymentMethodRow,
+  mapSlotRow,
+  mapSpeciesRow,
+  mapZoneRow,
+  type RawBatchRow,
+  type RawSpeciesRow,
+} from './catalog.mappers';
 
 export async function getAdminCatchBatches(): Promise<CatchBatchItem[]> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return FALLBACK_BATCHES.map((b) => ({ ...b, isActive: true }));
+    return asActive(FALLBACK_BATCHES);
   }
 
   const { data, error } = await supabase
@@ -32,14 +43,14 @@ export async function getAdminCatchBatches(): Promise<CatchBatchItem[]> {
     .limit(50);
 
   if (error || !data || data.length === 0) {
-    return FALLBACK_BATCHES.map((b) => ({ ...b, isActive: true }));
+    return asActive(FALLBACK_BATCHES);
   }
 
   const mapped = (data as unknown as RawBatchRow[])
     .map(mapBatchRow)
     .filter((item): item is CatchBatchItem => item !== null);
 
-  return mapped.length > 0 ? mapped : FALLBACK_BATCHES.map((b) => ({ ...b, isActive: true }));
+  return mapped.length > 0 ? mapped : asActive(FALLBACK_BATCHES);
 }
 
 export async function getAdminCategories(): Promise<CategoryInfo[]> {
@@ -54,15 +65,7 @@ export async function getAdminCategories(): Promise<CategoryInfo[]> {
 
   if (error || !data || data.length === 0) return FALLBACK_CATEGORIES;
 
-  return data.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    name: c.name,
-    description: c.description,
-    sortOrder: c.sort_order,
-    isActive: c.is_active,
-    translations: (c.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapCategoryRow);
 }
 
 export async function getAllSpecies(): Promise<SpeciesInfo[]> {
@@ -89,37 +92,7 @@ export async function getAllSpecies(): Promise<SpeciesInfo[]> {
     }));
   }
 
-  return (data as unknown as {
-    id: string;
-    slug: string;
-    name: string;
-    local_name: string;
-    category: string;
-    category_id: string | null;
-    origin_waters: string;
-    description: string;
-    taste_profile: string;
-    image_url: string;
-    is_featured: boolean;
-    translations?: LocaleTranslationsMap | null;
-    categories?: { slug: string; name: string } | null;
-    species_cuts?: { cut_option_id: string }[];
-  }[]).map((s) => ({
-    id: s.id,
-    slug: s.slug,
-    name: s.name,
-    localName: s.local_name,
-    category: s.categories?.slug ?? s.category,
-    categoryId: s.category_id ?? undefined,
-    categoryName: s.categories?.name ?? s.category,
-    originWaters: s.origin_waters,
-    description: s.description,
-    tasteProfile: s.taste_profile,
-    imageUrl: s.image_url,
-    isFeatured: s.is_featured,
-    allowedCutIds: (s.species_cuts ?? []).map((sc) => sc.cut_option_id),
-    translations: s.translations ?? undefined,
-  }));
+  return (data as unknown as RawSpeciesRow[]).map(mapSpeciesRow);
 }
 
 export async function getAllCutOptions(): Promise<CutOption[]> {
@@ -138,21 +111,13 @@ export async function getAllCutOptions(): Promise<CutOption[]> {
     return Object.values(FALLBACK_CUTS).map((c, idx) => ({ ...c, sortOrder: idx + 1 }));
   }
 
-  return data.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    label: c.label,
-    description: c.description,
-    feePerKgPkr: c.fee_per_kg_pkr,
-    sortOrder: c.sort_order,
-    translations: (c.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapCutRow);
 }
 
 export async function getAdminDeliveryZones(): Promise<DeliveryZone[]> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return FALLBACK_ZONES.map((z) => ({ ...z, isActive: true }));
+    return asActive(FALLBACK_ZONES);
   }
 
   const { data, error } = await supabase
@@ -162,25 +127,16 @@ export async function getAdminDeliveryZones(): Promise<DeliveryZone[]> {
     .limit(30);
 
   if (error || !data || data.length === 0) {
-    return FALLBACK_ZONES.map((z) => ({ ...z, isActive: true }));
+    return asActive(FALLBACK_ZONES);
   }
 
-  return data.map((z) => ({
-    id: z.id,
-    slug: z.slug,
-    name: z.name,
-    feePkr: z.fee_pkr,
-    freeAbovePkr: z.free_above_pkr,
-    estimatedWindow: z.estimated_window,
-    isActive: z.is_active,
-    translations: (z.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapZoneRow);
 }
 
 export async function getAdminDeliverySlots(): Promise<DeliverySlotOption[]> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return FALLBACK_SLOTS.map((s) => ({ ...s, isActive: true }));
+    return asActive(FALLBACK_SLOTS);
   }
 
   const { data, error } = await supabase
@@ -190,17 +146,10 @@ export async function getAdminDeliverySlots(): Promise<DeliverySlotOption[]> {
     .limit(30);
 
   if (error || !data || data.length === 0) {
-    return FALLBACK_SLOTS.map((s) => ({ ...s, isActive: true }));
+    return asActive(FALLBACK_SLOTS);
   }
 
-  return data.map((s) => ({
-    id: s.id,
-    slug: s.slug,
-    label: s.label,
-    sortOrder: s.sort_order,
-    isActive: s.is_active,
-    translations: (s.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapSlotRow);
 }
 
 export async function getAdminPaymentMethods(): Promise<PaymentMethodOption[]> {
@@ -221,17 +170,5 @@ export async function getAdminPaymentMethods(): Promise<PaymentMethodOption[]> {
     return FALLBACK_PAYMENT_METHODS;
   }
 
-  return data.map((pm) => ({
-    id: pm.id,
-    slug: pm.slug,
-    label: pm.label,
-    description: pm.description,
-    requiresProof: pm.requires_proof,
-    accountTitle: pm.account_title,
-    accountNumber: pm.account_number,
-    instructions: pm.instructions,
-    sortOrder: pm.sort_order,
-    isActive: pm.is_active,
-    translations: (pm.translations as LocaleTranslationsMap | null) ?? undefined,
-  }));
+  return data.map(mapPaymentMethodRow);
 }

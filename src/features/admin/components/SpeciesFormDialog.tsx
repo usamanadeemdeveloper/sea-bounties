@@ -7,7 +7,7 @@ import { useAdminActionForm } from '../hooks/useAdminActionForm';
 import { useCreateSpeciesForm } from '../hooks/useCreateSpeciesForm';
 import { useCatchImageUpload } from '../hooks/useCatchImageUpload';
 import { updateSpeciesAction } from '../actions/species.action';
-import type { AdminAutofillSpeciesEndpoint } from '@/features/ai/schemas/ai.schema';
+import { SpeciesTranslationFields } from './SpeciesTranslationFields';
 import { API_ENDPOINTS } from '@/lib/api/endpoints';
 import { HttpError, httpClient } from '@/lib/api/httpClient';
 import { useToast } from '@/components/ui/ToastContext';
@@ -33,6 +33,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
+import { AdminAutofillSpeciesEndpoint } from '@/features/ai/types/ai.types';
 
 interface SpeciesFormDialogProps {
   open: boolean;
@@ -327,144 +328,7 @@ export function SpeciesFormDialog({
             </div>
           </div>
 
-          <details className="rounded-xl border border-sand-200 bg-sand-50/60 p-3">
-            <summary className="cursor-pointer text-xs font-semibold text-ocean-900">
-              Urdu &amp; Roman Urdu Translations (auto-generated on save if left blank)
-            </summary>
-            <div className="mt-3 space-y-3 border-t border-sand-200/80 pt-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Urdu Name (اردو نام)
-                  </Label>
-                  <Input
-                    name="ur_name"
-                    dir="rtl"
-                    defaultValue={species?.translations?.ur?.name ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Roman Urdu Name
-                  </Label>
-                  <Input
-                    name="roman_name"
-                    defaultValue={species?.translations?.roman?.name ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Urdu Local Name
-                  </Label>
-                  <Input
-                    name="ur_localName"
-                    dir="rtl"
-                    defaultValue={species?.translations?.ur?.localName ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Roman Local Name
-                  </Label>
-                  <Input
-                    name="roman_localName"
-                    defaultValue={species?.translations?.roman?.localName ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Urdu Origin Waters
-                  </Label>
-                  <Input
-                    name="ur_originWaters"
-                    dir="rtl"
-                    defaultValue={species?.translations?.ur?.originWaters ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Roman Origin Waters
-                  </Label>
-                  <Input
-                    name="roman_originWaters"
-                    defaultValue={species?.translations?.roman?.originWaters ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Urdu Taste Profile
-                  </Label>
-                  <Input
-                    name="ur_tasteProfile"
-                    dir="rtl"
-                    defaultValue={species?.translations?.ur?.tasteProfile ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Roman Taste Profile
-                  </Label>
-                  <Input
-                    name="roman_tasteProfile"
-                    defaultValue={species?.translations?.roman?.tasteProfile ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Urdu Description
-                  </Label>
-                  <Textarea
-                    name="ur_description"
-                    dir="rtl"
-                    rows={2}
-                    defaultValue={species?.translations?.ur?.description ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-[11px] font-semibold text-ocean-900/80">
-                    Roman Description
-                  </Label>
-                  <Textarea
-                    name="roman_description"
-                    rows={2}
-                    defaultValue={species?.translations?.roman?.description ?? ''}
-                    placeholder="Auto-filled on save"
-                    className="rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
-                  />
-                </div>
-              </div>
-            </div>
-          </details>
+          <SpeciesTranslationFields species={species} />
 
           <DialogFooter className="-mx-5 -mb-5 mt-2 rounded-b-2xl border-t border-sand-200 bg-sand-50/80 px-5 py-3.5">
             <Button

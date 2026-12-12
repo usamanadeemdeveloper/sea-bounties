@@ -1,14 +1,11 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { toAppError } from '@/lib/errors/appError';
+import { toAppError, type ErrorCode } from '@/lib/errors/appError';
 import type { CreateOrderInput } from '../schemas/order.schema';
 import type {
   AdminOrderSummary,
   AtomicOrderOutput,
-  OrderStatus,
-  PaymentMethod,
 } from '../types/order.types';
-
-import type { ErrorCode } from '@/lib/errors/appError';
+import { mapOrderRow, mapPaymentSummaryRow, type RawOrderRow } from './order.mappers';
 
 export async function executeAtomicOrder(
   input: CreateOrderInput
@@ -49,7 +46,7 @@ export async function executeAtomicOrder(
     return { error: appErr.message, code: appErr.code };
   }
 
-  const row = Array.isArray(data) ? data[0] : data;
+  const row = data?.[0];
   if (!row) {
     return {
       error: 'Unexpected empty response from order processor.',
@@ -107,49 +104,7 @@ export async function getRecentOrders(): Promise<AdminOrderSummary[]> {
     return [];
   }
 
-  return (data as unknown as {
-    id: string;
-    order_code: string;
-    customer_name: string;
-    customer_phone: string;
-    delivery_address: string;
-    delivery_slot: string;
-    payment_method: PaymentMethod;
-    payment_status: AdminOrderSummary['paymentStatus'];
-    payment_proof_url: string | null;
-    payment_ai_note: string | null;
-    total_pkr: number;
-    status: OrderStatus;
-    created_at: string;
-    delivery_zones?: { name: string } | null;
-    order_items: {
-      species_name: string;
-      cut_label: string;
-      weight_grams: number;
-      line_total_pkr: number;
-    }[];
-  }[]).map((o) => ({
-    id: o.id,
-    orderCode: o.order_code,
-    customerName: o.customer_name,
-    customerPhone: o.customer_phone,
-    zoneName: o.delivery_zones?.name ?? 'Karachi',
-    deliveryAddress: o.delivery_address,
-    deliverySlot: o.delivery_slot,
-    paymentMethod: o.payment_method,
-    paymentStatus: o.payment_status ?? 'unpaid',
-    paymentProofUrl: o.payment_proof_url ?? null,
-    paymentAiNote: o.payment_ai_note ?? null,
-    totalPkr: o.total_pkr,
-    status: o.status,
-    createdAt: o.created_at,
-    items: (o.order_items ?? []).map((item) => ({
-      speciesName: item.species_name,
-      cutLabel: item.cut_label,
-      weightGrams: item.weight_grams,
-      lineTotalPkr: item.line_total_pkr,
-    })),
-  }));
+  return (data as unknown as RawOrderRow[]).map(mapOrderRow);
 }
 
 export async function getPublicOrderPaymentSummary(
@@ -172,12 +127,5 @@ export async function getPublicOrderPaymentSummary(
     return null;
   }
 
-  return {
-    orderCode: data.order_code,
-    paymentMethod: data.payment_method,
-    paymentStatus: data.payment_status ?? 'unpaid',
-    paymentProofUrl: data.payment_proof_url ?? null,
-    paymentAiNote: data.payment_ai_note ?? null,
-    totalPkr: data.total_pkr,
-  };
+  return mapPaymentSummaryRow(data);
 }

@@ -2,6 +2,12 @@
 
 import { Languages } from 'lucide-react';
 import type { LocaleTranslationsMap } from '@/features/catalog/types/catalog.types';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,18 +28,21 @@ export function TranslationOverrideFields({
   translations,
 }: TranslationOverrideFieldsProps) {
   return (
-    <details className="rounded-xl border border-sand-200 bg-sand-50/60 p-3">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-ocean-900">
-        <span className="flex items-center gap-1.5">
-          <Languages className="h-3.5 w-3.5 text-ocean-600" />
-          Urdu &amp; Roman Urdu Translations
-        </span>
-        <span className="text-[11px] font-normal text-ocean-900/60">
-          Auto-filled on save if blank
-        </span>
-      </summary>
-
-      <div className="mt-3 space-y-3 border-t border-sand-200/80 pt-3">
+    <Accordion className="rounded-xl border border-sand-200 bg-sand-50/60 px-3">
+      <AccordionItem value="translations" className="border-b-0">
+        <AccordionTrigger className="py-3 text-xs font-semibold text-ocean-900 hover:no-underline">
+          <span className="flex flex-1 items-center justify-between gap-2 pr-2">
+            <span className="flex items-center gap-1.5">
+              <Languages className="h-3.5 w-3.5 text-ocean-600" />
+              Urdu &amp; Roman Urdu Translations
+            </span>
+            <span className="text-[11px] font-normal text-ocean-900/60">
+              Auto-filled on save if blank
+            </span>
+          </span>
+        </AccordionTrigger>
+        <AccordionContent keepMounted className="pb-3">
+          <div className="space-y-3 border-t border-sand-200/80 pt-3">
         {fields.map((field) => {
           const urDefault = translations?.ur?.[field.key] ?? '';
           const romanDefault = translations?.roman?.[field.key] ?? '';
@@ -88,7 +97,9 @@ export function TranslationOverrideFields({
             </div>
           );
         })}
-      </div>
-    </details>
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   );
 }

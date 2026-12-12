@@ -8,6 +8,9 @@ import type {
   StoreSettings,
 } from '../types/catalog.types';
 
+export const asActive = <T extends object>(items: T[]) =>
+  items.map((item) => ({ ...item, isActive: true }));
+
 export const FALLBACK_CATEGORIES: CategoryInfo[] = [
   {
     id: 'cat-finfish',

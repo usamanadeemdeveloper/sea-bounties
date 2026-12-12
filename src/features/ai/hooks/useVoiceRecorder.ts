@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { VoiceTranscribeEndpoint } from '@/features/ai/schemas/ai.schema';
 import { API_ENDPOINTS } from '@/lib/api/endpoints';
 import { HttpError, httpClient } from '@/lib/api/httpClient';
+import { VoiceTranscribeEndpoint } from '../types/ai.types';
 
 interface UseVoiceRecorderOptions {
   context: 'admin' | 'support';

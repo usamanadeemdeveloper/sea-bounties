@@ -16,12 +16,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AdminFilterBar } from './AdminFilterBar';
-import {
-  getOrderStatusBadge,
-  getPaymentStatusBadge,
-  ORDER_STATUS_OPTIONS,
-  OrderDetailDialog,
-} from './OrderDetailDialog';
+import { getOrderStatusBadge, getPaymentStatusBadge, ORDER_STATUS_OPTIONS } from '@/features/orders/lib/orderStatus';
+import { OrderDetailDialog } from './OrderDetailDialog';
 
 const FILTER_OPTIONS = [
   { value: 'all', label: 'All Statuses' },

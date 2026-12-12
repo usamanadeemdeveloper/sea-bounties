@@ -1,20 +1,10 @@
 import type { ErrorCode } from '@/lib/errors/appError';
+import type { OrderStatus, PaymentStatus } from '@/lib/supabase/database.types';
+
+export type { OrderStatus, PaymentStatus };
 
 export type DeliverySlot = string;
 export type PaymentMethod = string;
-export type PaymentStatus =
-  | 'unpaid'
-  | 'proof_submitted'
-  | 'ai_verified'
-  | 'needs_review'
-  | 'paid';
-export type OrderStatus =
-  | 'pending'
-  | 'confirmed'
-  | 'cleaning'
-  | 'out_for_delivery'
-  | 'delivered'
-  | 'cancelled';
 
 export interface OrderActionState {
   status: 'idle' | 'success' | 'error';
