@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { ensureOwnerAdminMetadata, isDefaultOwnerEmail } from '@/lib/supabase/admin';
+import {
+  createSupabaseAdminClient,
+  ensureOwnerAdminMetadata,
+  isDefaultOwnerEmail,
+} from '@/lib/supabase/admin';
 
 function getSafeRedirectPath(rawNext: string | null): string {
   if (!rawNext || !rawNext.startsWith('/') || rawNext.startsWith('//')) {
@@ -42,6 +46,13 @@ export async function GET(request: Request) {
 
   if (!isAdmin && !isOwner) {
     await supabase.auth.signOut();
+    try {
+      const adminClient = createSupabaseAdminClient();
+      await adminClient?.auth.admin.deleteUser(user.id);
+    } catch {
+      // Non-blocking cleanup: do not prevent redirect if user deletion fails
+    }
+
     const loginUrl = new URL('/admin/login', requestUrl.origin);
     loginUrl.searchParams.set('error', 'not_admin');
     if (user.email) {
