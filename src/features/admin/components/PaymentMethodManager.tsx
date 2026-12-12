@@ -50,6 +50,8 @@ export function PaymentMethodManager({
   });
 
   const isEditing = editing !== null;
+  const isCod = editing?.slug === 'cod';
+  const effectiveRequiresProof = isCod ? false : requiresProof;
   const activeForm = isEditing ? editForm : createForm;
 
   const openCreate = () => {
@@ -246,17 +248,22 @@ export function PaymentMethodManager({
                   Require Payment Screenshot &amp; AI Check
                 </p>
                 <p className="text-[11px] text-ocean-900/65">
-                  Turn off for Cash on Delivery; turn on for wallets &amp; bank transfers
+                  {isCod
+                    ? 'Cash on Delivery always skips screenshot verification.'
+                    : 'Turn off for Cash on Delivery; turn on for wallets & bank transfers'}
                 </p>
               </div>
               <Switch
                 name="requiresProof"
-                checked={requiresProof}
-                onCheckedChange={setRequiresProof}
+                checked={effectiveRequiresProof}
+                disabled={isCod}
+                onCheckedChange={(checked) => {
+                  if (!isCod) setRequiresProof(checked);
+                }}
               />
             </div>
 
-            {requiresProof && (
+            {effectiveRequiresProof && (
               <div className="space-y-3 rounded-xl border border-sand-200 bg-sand-50/40 p-3.5">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">

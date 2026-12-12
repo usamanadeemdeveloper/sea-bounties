@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AlertCircle, Lock } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { useAdminLogin } from '../hooks/useAdminLogin';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -153,6 +154,8 @@ export function AdminLoginForm({ initialError }: AdminLoginFormProps) {
               className="h-10 rounded-xl border-sand-200 bg-white px-3.5 text-sm"
             />
           </div>
+
+          <TurnstileWidget />
 
           <Button type="submit" size="lg" disabled={isPending || googlePending} className="w-full">
             {isPending ? 'Verifying...' : 'Sign In to Harbor Admin'}

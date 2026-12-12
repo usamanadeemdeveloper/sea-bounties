@@ -17,7 +17,8 @@ TRUNCATE TABLE
   public.delivery_slots,
   public.payment_methods,
   public.store_settings,
-  public.checkout_rate_limits
+  public.checkout_rate_limits,
+  public.blocked_ips
 RESTART IDENTITY CASCADE;
 
 -- 1. Store Settings

@@ -94,6 +94,15 @@ export async function updatePaymentMethodAction(
     },
     demoMessage: (data) => `Demo mode: payment method "${data.label}" update validated.`,
     execute: async (supabase, data) => {
+      const { data: existing } = await supabase
+        .from('payment_methods')
+        .select('slug')
+        .eq('id', data.methodId)
+        .maybeSingle();
+
+      const isCod = existing?.slug === 'cod';
+      const requiresProof = isCod ? false : data.requiresProof;
+
       const translations = await translateCatalogEntry({
         entityType: 'checkout payment method',
         fields: {
@@ -109,10 +118,10 @@ export async function updatePaymentMethodAction(
         .update({
           label: data.label,
           description: data.description ?? '',
-          requires_proof: data.requiresProof,
-          account_title: data.accountTitle ?? null,
-          account_number: data.accountNumber ?? null,
-          instructions: data.instructions ?? null,
+          requires_proof: requiresProof,
+          account_title: requiresProof ? (data.accountTitle ?? null) : null,
+          account_number: requiresProof ? (data.accountNumber ?? null) : null,
+          instructions: requiresProof ? (data.instructions ?? null) : null,
           is_active: data.isActive,
           translations,
         })

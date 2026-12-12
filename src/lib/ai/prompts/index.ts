@@ -12,3 +12,7 @@ export { VOICE_SYSTEM_PROMPT } from './voice.prompts';
 export { buildReceiptVerificationPrompt } from './receipt.prompts';
 export { PROACTIVE_ALERTS_SYSTEM_PROMPT } from './notifications.prompts';
 export { TRANSLATION_SYSTEM_PROMPT } from './translation.prompts';
+export {
+  buildIpThreatTriagePrompt,
+  type IpThreatTriageInput,
+} from './security.prompts';

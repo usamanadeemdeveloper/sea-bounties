@@ -151,6 +151,23 @@ export const updatePaymentMethodSchema = z.object({
   isActive: z.boolean(),
 });
 
+export const banIpSchema = z.object({
+  ipAddress: z
+    .string()
+    .trim()
+    .min(3, 'Enter a valid IPv4 or IPv6 address.')
+    .max(64),
+  reason: z.string().trim().min(5, 'Enter a short ban reason.').max(240),
+  durationHours: z.preprocess(
+    (v) => (v === null || v === '' ? null : Number(v)),
+    z.number().int().min(1).max(8760).nullable()
+  ),
+});
+
+export const unbanIpSchema = z.object({
+  ipAddress: z.string().trim().min(3).max(64),
+});
+
 export interface AdminActionState {
   status: 'idle' | 'success' | 'error';
   code?: ErrorCode;

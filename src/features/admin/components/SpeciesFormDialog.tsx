@@ -50,15 +50,52 @@ export function SpeciesFormDialog({
   categories,
   cutOptions,
 }: SpeciesFormDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl border border-sand-200 bg-white p-5 sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-bold text-ocean-950">
+            {species ? `Edit ${species.name}` : 'Add New Fish Species'}
+          </DialogTitle>
+          <DialogDescription className="text-xs text-ocean-900/70">
+            Type the fish name and tap AI Auto-Fill, or enter details manually.
+          </DialogDescription>
+        </DialogHeader>
+
+        {open && (
+          <SpeciesFormBody
+            key={species?.id ?? 'new-species'}
+            species={species}
+            categories={categories}
+            cutOptions={cutOptions}
+            onClose={() => onOpenChange(false)}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface SpeciesFormBodyProps {
+  species: SpeciesInfo | null;
+  categories: CategoryInfo[];
+  cutOptions: CutOption[];
+  onClose: () => void;
+}
+
+function SpeciesFormBody({
+  species,
+  categories,
+  cutOptions,
+  onClose,
+}: SpeciesFormBodyProps) {
   const isEditing = species !== null;
-  const createForm = useCreateSpeciesForm(() => onOpenChange(false));
-  const editForm = useAdminActionForm(updateSpeciesAction, {
-    onSuccess: () => onOpenChange(false),
-  });
+  const createForm = useCreateSpeciesForm(onClose);
+  const editForm = useAdminActionForm(updateSpeciesAction, { onSuccess: onClose });
 
   const { state, formAction, isPending } = isEditing ? editForm : createForm;
   const { imageUrl, setImageUrl, isUploading, uploadError, handleFileChange } =
-    useCatchImageUpload();
+    useCatchImageUpload(species?.imageUrl ?? '/images/catch-placeholder.svg');
   const { showToast } = useToast();
 
   const defaultCategoryId =
@@ -81,9 +118,6 @@ export function SpeciesFormDialog({
   const [description, setDescription] = useState(species?.description ?? '');
   const [selectedCutIds, setSelectedCutIds] = useState<string[]>(defaultCutIds);
   const [isAutoFilling, setIsAutoFilling] = useState(false);
-
-  const resolvedImageUrl =
-    isEditing && imageUrl === '/images/pomfret.jpg' ? species.imageUrl : imageUrl;
 
   async function handleAiAutofill() {
     const query = name.trim();
@@ -127,18 +161,7 @@ export function SpeciesFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl border border-sand-200 bg-white p-5 sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-ocean-950">
-            {isEditing ? `Edit ${species.name}` : 'Add New Fish Species'}
-          </DialogTitle>
-          <DialogDescription className="text-xs text-ocean-900/70">
-            Type the fish name and tap AI Auto-Fill, or enter details manually.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form key={species?.id ?? 'new-species'} action={formAction} className="space-y-4">
+    <form action={formAction} className="space-y-4">
           {isEditing && <input type="hidden" name="speciesId" value={species.id} />}
 
           {state.status === 'error' && state.message && (
@@ -284,7 +307,7 @@ export function SpeciesFormDialog({
 
             <div className="flex items-center gap-3">
               <ImageLightbox
-                src={resolvedImageUrl}
+                src={imageUrl}
                 alt={name || 'Catch preview'}
                 compact
                 sizes="48px"
@@ -292,7 +315,7 @@ export function SpeciesFormDialog({
               />
               <Input
                 name="imageUrl"
-                value={resolvedImageUrl}
+                value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
                 disabled={isAutoFilling}
                 required
@@ -334,7 +357,7 @@ export function SpeciesFormDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={onClose}
               className="w-full sm:w-auto"
             >
               Cancel
@@ -347,8 +370,6 @@ export function SpeciesFormDialog({
               {isPending ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Species'}
             </Button>
           </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    </form>
   );
 }

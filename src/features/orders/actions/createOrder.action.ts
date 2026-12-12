@@ -8,6 +8,8 @@ import { createOrderSchema } from '../schemas/order.schema';
 import { executeAtomicOrder } from '../repositories/order.repository';
 import { DAILY_CATCH_CACHE_TAG } from '@/features/catalog/repositories/catalog.repository';
 import { checkCheckoutRateLimit } from '@/lib/security/rateLimit';
+import { verifySignedFormToken, verifyTurnstileToken } from '@/lib/security/botVerification';
+import { isIpBlocked, recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
 import { dispatchProactiveCatchAlerts } from '@/features/notifications/services/proactiveAlerts.service';
 import type { OrderActionState } from '../types/order.types';
 
@@ -15,6 +17,56 @@ export async function createOrderAction(
   _prevState: OrderActionState,
   formData: FormData
 ): Promise<OrderActionState> {
+  const reqHeaders = await headers();
+  const forwardedFor = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown-ip';
+  const userAgent = reqHeaders.get('user-agent');
+
+  if (await isIpBlocked(forwardedFor)) {
+    return {
+      status: 'error',
+      code: 'RATE_LIMITED',
+      message: 'Your IP address is temporarily restricted due to unusual traffic. Please contact us on WhatsApp.',
+    };
+  }
+
+  const formToken = String(formData.get('formToken') ?? '');
+  if (formToken) {
+    const timing = verifySignedFormToken(formToken);
+    if (!timing.valid && (timing.anomaly === 'too_fast' || timing.anomaly === 'invalid_signature')) {
+      after(async () => {
+        await recordSecurityStrikeAndTriage({
+          ipAddress: forwardedFor,
+          scope: 'checkout',
+          signal: 'timing_anomaly',
+          userAgent,
+        });
+      });
+      return {
+        status: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Submission was too fast or invalid. Please review your details and try again.',
+      };
+    }
+  }
+
+  const turnstileToken = String(formData.get('turnstileToken') ?? '');
+  const turnstile = await verifyTurnstileToken(turnstileToken, forwardedFor);
+  if (!turnstile.success) {
+    after(async () => {
+      await recordSecurityStrikeAndTriage({
+        ipAddress: forwardedFor,
+        scope: 'checkout',
+        signal: 'turnstile_failed',
+        userAgent,
+      });
+    });
+    return {
+      status: 'error',
+      code: 'VALIDATION_ERROR',
+      message: 'Please complete the human verification check before placing your order.',
+    };
+  }
+
   let parsedItems: unknown = [];
   try {
     parsedItems = JSON.parse(String(formData.get('itemsJson') ?? '[]'));
@@ -45,8 +97,6 @@ export async function createOrderAction(
     };
   }
 
-  const reqHeaders = await headers();
-  const forwardedFor = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown-ip';
   const normalizedPhone = validation.data.customerPhone.replace(/\D/g, '');
   const allowed = await checkCheckoutRateLimit(`${forwardedFor}:${normalizedPhone}`);
 

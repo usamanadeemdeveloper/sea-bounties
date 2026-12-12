@@ -12,6 +12,7 @@ import {
   getAllSpecies,
 } from '@/features/catalog/repositories/adminCatalog.repository';
 import { getAdminTeamMembers } from '@/features/admin/repositories/adminUsers.repository';
+import { getAdminSecurityOverview } from '@/features/admin/repositories/security.repository';
 import { getRecentOrders } from '@/features/orders/repositories/order.repository';
 import { AdminDashboard } from '@/features/admin/components/AdminDashboard';
 
@@ -37,6 +38,7 @@ export default async function AdminPage() {
     slots,
     paymentMethods,
     teamMembers,
+    security,
     settings,
   ] = await Promise.all([
     getAdminCatchBatches(),
@@ -48,6 +50,7 @@ export default async function AdminPage() {
     getAdminDeliverySlots(),
     getAdminPaymentMethods(),
     getAdminTeamMembers(),
+    getAdminSecurityOverview(),
     getStoreSettings(),
   ]);
 
@@ -63,6 +66,7 @@ export default async function AdminPage() {
         slots={slots}
         paymentMethods={paymentMethods}
         teamMembers={teamMembers}
+        security={security}
         settings={settings}
         isDemoMode={auth.isDemoMode}
         adminEmail={auth.email}

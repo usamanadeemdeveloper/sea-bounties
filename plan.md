@@ -210,3 +210,26 @@ sea-bounties/
 - [x] **8.5 — Route Skeletons (`loading.tsx`) & Top Navigation Progress Bar**:
   - Add `shadcn` `skeleton`, coastal `NextTopLoader`, and layout-matched `loading.tsx` skeletons across `/`, `/catch/[slug]`, `/checkout`, `/orders/[code]`, and `/admin`
 
+---
+
+## 7. Phase 9: IP Security, Bot Verification & AI Threat Defense
+
+> **Why No Naive Honeypot**: Modern Playwright/Puppeteer and AI-driven bots inspect computed CSS visibility and skip hidden fields. Instead, bot verification relies on **Cloudflare Turnstile** + **HMAC-signed server timing tokens** + **cross-scope behavioral rate limits**, with **AI Threat Triage** acting only on abuse events.
+
+- [x] **9.1 — Database Schema, RLS & `O(1)` Hot Path (`0012_ip_security_bans.sql`)**:
+  - Extend `public.checkout_rate_limits` with `ip_address`, `scope`, `strike_count`, `last_blocked_at`, and `updated_at`
+  - Create `public.blocked_ips` (`ip_address` PK, `reason`, `banned_by` in `'ai' | 'admin' | 'system'`, `strikes`, `is_active`, `banned_at`, `expires_at`, `updated_at`) with admin-only RLS
+  - Update `check_checkout_rate_limit` RPC to block actively banned IPs immediately (`O(1)`), increment `strike_count` on breach, and auto-ban at `strike_count >= 3` as a deterministic fallback (skipping `ai_alert_lock` and `'local'`/`'unknown-ip'`)
+  - Register `checkout_rate_limits` & `blocked_ips` in `src/lib/supabase/database/security.tables.ts` + `database.types.ts`, and include `public.blocked_ips` in `supabase/seed.sql` `TRUNCATE`
+- [x] **9.2 — Modern Bot Verification (Cloudflare Turnstile + HMAC Timing Token)**:
+  - Add **Cloudflare Turnstile** widget to Checkout (with server-side `siteverify` check when `TURNSTILE_SECRET_KEY` is set, and clean dev fallback when unset)
+  - Add server-issued **HMAC-signed form timing token** (`formIssuedAt`) to detect sub-1.5s automated submissions or replayed/forged tokens
+- [x] **9.3 — Behavioral AI Threat Triage (`ipThreatAi.ts` + `security.prompts.ts`)**:
+  - Trigger `gemini-3.5-flash-lite` (`generateValidatedAiJson`) **only** on abuse events (rate-limit breach, Turnstile failure, or timing anomaly)—zero AI cost on normal traffic
+  - Evaluate cross-scope strike history (`checkout`, `admin_login`, `payment_proof`, `ai_support`, `push_subscribe`), User-Agent, and failure reason to decide `warn` vs `ban` (timed hours or permanent) with a human-readable `reason`
+  - Wire non-blocking AI triage into `src/lib/security/rateLimit.ts` (skipping `ai_alert_lock` and `'local'`)
+- [x] **9.4 — Harbor Console Security Tab (`SecurityManager.tsx`)**:
+  - Add `security.repository.ts`, `security.action.ts`, `banIpSchema`/`unbanIpSchema` in `admin.schema.ts`, `'security'` tab in `useAdminTabs.ts`, `AdminDashboard.tsx`, and `src/app/admin/page.tsx`
+  - Display banned & flagged IPs, strike counts, `banned_by` badge (`ai` / `system` / `admin`), AI ban reason, manual IP ban dialog, and 1-click **Unban**
+  - Keep every `src/` file under the 400-line ESLint limit
+

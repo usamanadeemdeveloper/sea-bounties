@@ -7,6 +7,9 @@ import {
 } from '@/features/catalog/repositories/catalog.repository';
 import { CheckoutForm } from '@/features/orders/components/CheckoutForm';
 import { getServerTranslations } from '@/lib/i18n/server';
+import { createSignedFormToken } from '@/lib/security/botVerification';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Karachi Checkout',
@@ -22,6 +25,8 @@ export default async function CheckoutPage() {
     getServerTranslations(),
   ]);
 
+  const formToken = createSignedFormToken();
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="mb-8">
@@ -34,6 +39,7 @@ export default async function CheckoutPage() {
         slots={slots}
         paymentMethods={paymentMethods}
         isStoreOpen={settings.isStoreOpen}
+        formToken={formToken}
       />
     </div>
   );

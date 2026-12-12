@@ -13,11 +13,13 @@ import type {
 } from './database/notifications.tables';
 import type { OrderItemsTable, OrdersTable } from './database/orders.tables';
 import type { PaymentMethodsTable } from './database/payments.tables';
+import type { BlockedIpsTable, CheckoutRateLimitsTable } from './database/security.tables';
 import type { StoreSettingsTable } from './database/settings.tables';
 import type { CustomerPreferencesView } from './database/views';
 
 export { ORDER_STATUSES, PAYMENT_STATUSES } from './database/shared';
 export type { AlertType, OrderStatus, PaymentStatus, Translations } from './database/shared';
+export type { IpBanActor } from './database/security.tables';
 
 type PublicSchema = Database['public'];
 export type Tables<T extends keyof PublicSchema['Tables']> = PublicSchema['Tables'][T]['Row'];
@@ -40,6 +42,8 @@ export interface Database {
       order_items: OrderItemsTable;
       push_subscriptions: PushSubscriptionsTable;
       notification_logs: NotificationLogsTable;
+      checkout_rate_limits: CheckoutRateLimitsTable;
+      blocked_ips: BlockedIpsTable;
     };
     Views: {
       customer_preferences_view: CustomerPreferencesView;

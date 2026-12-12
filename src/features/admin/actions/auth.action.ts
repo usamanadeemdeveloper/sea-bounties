@@ -2,9 +2,12 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureOwnerAdminMetadata, isDefaultOwnerEmail } from '@/lib/supabase/admin';
 import { checkAdminLoginRateLimit } from '@/lib/security/rateLimit';
+import { verifyTurnstileToken } from '@/lib/security/botVerification';
+import { recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
 import { adminLoginSchema, type AdminActionState } from '../schemas/admin.schema';
 
 export async function loginAdminAction(
@@ -13,11 +16,29 @@ export async function loginAdminAction(
 ): Promise<AdminActionState> {
   const reqHeaders = await headers();
   const clientIp = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown-ip';
+  const userAgent = reqHeaders.get('user-agent');
   const allowed = await checkAdminLoginRateLimit(clientIp);
   if (!allowed) {
     return {
       status: 'error',
       message: 'Too many login attempts. Please wait 10 minutes before trying again.',
+    };
+  }
+
+  const turnstileToken = String(formData.get('turnstileToken') ?? '');
+  const turnstile = await verifyTurnstileToken(turnstileToken, clientIp);
+  if (!turnstile.success) {
+    after(async () => {
+      await recordSecurityStrikeAndTriage({
+        ipAddress: clientIp,
+        scope: 'admin_login',
+        signal: 'turnstile_failed',
+        userAgent,
+      });
+    });
+    return {
+      status: 'error',
+      message: 'Please complete the human verification check before signing in.',
     };
   }
 

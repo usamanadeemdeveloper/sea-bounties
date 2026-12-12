@@ -1,5 +1,6 @@
 import { type ApiEndpointContract, httpClient } from '@/lib/api/httpClient';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { isIpBlocked, isTrackableClientIp, recordSecurityStrikeAndTriage } from './ipThreatAi';
 
 type UpstashPipelineItem = Array<string | number>;
 
@@ -61,6 +62,7 @@ async function checkWithUpstashRedis(
  * Dual-strategy rate limiter:
  * 1. Uses Upstash Redis REST pipeline when configured (zero extra SDKs, sub-10ms).
  * 2. Falls back to PostgreSQL check_checkout_rate_limit RPC when Redis is not set.
+ * 3. Triggers non-blocking AI threat triage when a trackable client IP breaches a limit.
  */
 export async function checkRateLimit({
   scope,
@@ -68,9 +70,23 @@ export async function checkRateLimit({
   maxAttempts = 5,
   windowSeconds = 600,
 }: RateLimitOptions): Promise<boolean> {
+  const clientIp = identifier.split(':')[0] ?? identifier;
+  const trackable = scope !== 'ai_alert_lock' && isTrackableClientIp(clientIp);
+
+  if (trackable && (await isIpBlocked(clientIp))) {
+    return false;
+  }
+
   const scopedKey = `rl:${scope}:${identifier}`;
   const redisAllowed = await checkWithUpstashRedis(scopedKey, maxAttempts, windowSeconds);
   if (redisAllowed !== null) {
+    if (!redisAllowed && trackable) {
+      void recordSecurityStrikeAndTriage({
+        ipAddress: clientIp,
+        scope,
+        signal: 'rate_limit_breach',
+      }).catch(() => {});
+    }
     return redisAllowed;
   }
 
@@ -89,7 +105,16 @@ export async function checkRateLimit({
     return true;
   }
 
-  return Boolean(data);
+  const allowed = Boolean(data);
+  if (!allowed && trackable) {
+    void recordSecurityStrikeAndTriage({
+      ipAddress: clientIp,
+      scope,
+      signal: 'rate_limit_breach',
+    }).catch(() => {});
+  }
+
+  return allowed;
 }
 
 export function checkCheckoutRateLimit(identifier: string): Promise<boolean> {

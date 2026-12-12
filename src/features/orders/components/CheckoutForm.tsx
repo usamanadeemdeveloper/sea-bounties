@@ -28,12 +28,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 
 interface CheckoutFormProps {
   zones: DeliveryZone[];
   slots: DeliverySlotOption[];
   paymentMethods: PaymentMethodOption[];
   isStoreOpen?: boolean;
+  formToken?: string;
 }
 
 export function CheckoutForm({
@@ -41,6 +43,7 @@ export function CheckoutForm({
   slots,
   paymentMethods,
   isStoreOpen = true,
+  formToken,
 }: CheckoutFormProps) {
   const { locale, t } = useLocale();
   const localizedZones = zones.map((zone) => localizeDeliveryZone(zone, locale));
@@ -85,6 +88,7 @@ export function CheckoutForm({
           <form action={formAction} className="space-y-5">
             <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
             <input type="hidden" name="itemsJson" value={serializedItems} />
+            {formToken && <input type="hidden" name="formToken" value={formToken} />}
 
             {state.status === 'error' && state.message && (
               <Alert
@@ -260,6 +264,8 @@ export function CheckoutForm({
                 </AlertDescription>
               </Alert>
             )}
+
+            <TurnstileWidget />
 
             <Button
               type="submit"
