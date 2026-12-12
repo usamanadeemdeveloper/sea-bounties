@@ -64,8 +64,8 @@ export function SettingsManager({ slots, settings }: SettingsManagerProps) {
   };
 
   return (
-    <div className="space-y-8">
-      <Card className="rounded-2xl border border-sand-200 bg-white shadow-sm">
+    <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+      <Card className="rounded-2xl border border-sand-200 bg-white shadow-sm lg:col-span-5">
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-bold text-ocean-950">
             Harbor Banner &amp; Store Status
@@ -79,7 +79,7 @@ export function SettingsManager({ slots, settings }: SettingsManagerProps) {
               </p>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-ocean-900">Hero Badge Text</Label>
                 <Input
@@ -103,28 +103,26 @@ export function SettingsManager({ slots, settings }: SettingsManagerProps) {
               </div>
             </div>
 
-            <div className="flex flex-col justify-between gap-3 rounded-xl border border-sand-200 bg-sand-50/70 px-4 py-3 sm:flex-row sm:items-center">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-sand-200 bg-sand-50/70 px-3.5 py-2.5">
               <div>
                 <p className="text-xs font-semibold text-ocean-950">
                   Storefront Open for Orders
                 </p>
                 <p className="text-[11px] text-ocean-900/65">
-                  Toggle off to pause checkout during high-tide or off-harbor hours
+                  Pause checkout during off-harbor hours
                 </p>
               </div>
               <Switch name="isStoreOpen" defaultChecked={settings.isStoreOpen} />
             </div>
 
-            <div className="flex justify-end">
-              <Button type="submit" disabled={isSavingSettings} className="w-full sm:w-auto">
-                {isSavingSettings ? 'Saving...' : 'Save Harbor Settings'}
-              </Button>
-            </div>
+            <Button type="submit" disabled={isSavingSettings} className="w-full">
+              {isSavingSettings ? 'Saving...' : 'Save Harbor Settings'}
+            </Button>
           </form>
         </CardContent>
       </Card>
 
-      <div className="space-y-4">
+      <div className="space-y-4 lg:col-span-7">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-base font-bold text-ocean-950">
@@ -174,8 +172,8 @@ export function SettingsManager({ slots, settings }: SettingsManagerProps) {
         </div>
 
         <Card className="hidden overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm md:block">
-          <Table>
-            <TableHeader className="bg-sand-50/80">
+          <Table containerClassName="max-h-[388px] overflow-y-auto">
+            <TableHeader className="sticky top-0 z-10 bg-sand-50 [&_th]:border-b [&_th]:border-sand-200 [&_th]:bg-sand-50">
               <TableRow className="border-sand-200 hover:bg-transparent">
                 <TableHead className="px-4 text-xs font-bold text-ocean-900">Time Slot</TableHead>
                 <TableHead className="text-xs font-bold text-ocean-900">Status</TableHead>

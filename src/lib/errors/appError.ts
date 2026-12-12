@@ -11,6 +11,9 @@ export type ErrorCode =
   | 'INVALID_CUT'
   | 'BELOW_MIN_WEIGHT'
   | 'DATABASE_ERROR'
+  | "AI_NOT_CONFIGURED"
+  | "AI_PROVIDER_ERROR"
+  | "AI_PARSE_ERROR"
   | 'UNKNOWN_ERROR';
 
 export class AppError extends Error {

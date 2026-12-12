@@ -130,8 +130,8 @@ export function PaymentMethodManager({
 
       {/* Desktop Table */}
       <Card className="hidden overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm md:block">
-        <Table>
-          <TableHeader className="bg-sand-50/80">
+        <Table containerClassName="max-h-[388px] overflow-y-auto">
+          <TableHeader className="sticky top-0 z-10 bg-sand-50 [&_th]:border-b [&_th]:border-sand-200 [&_th]:bg-sand-50">
             <TableRow className="border-sand-200 hover:bg-transparent">
               <TableHead className="px-4 text-xs font-bold text-ocean-900">Method</TableHead>
               <TableHead className="text-xs font-bold text-ocean-900">Account / IBAN</TableHead>

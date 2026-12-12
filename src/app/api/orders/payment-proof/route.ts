@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { verifyPaymentReceiptImage } from '@/lib/ai/provider';
 import { API_ROUTE_POLICIES } from '@/lib/api/routePolicies';
 import { apiErrorResponse, withApiHandler } from '@/lib/api/withApiHandler';
@@ -99,37 +100,15 @@ export const POST = withApiHandler(API_ROUTE_POLICIES.paymentProof, async ({ req
     data: { publicUrl },
   } = supabase.storage.from('payment-proofs').getPublicUrl(filePath);
 
-  const { data: methodRow } = await supabase
-    .from('payment_methods')
-    .select('label')
-    .eq('slug', order.payment_method)
-    .maybeSingle();
-
-  const aiResult = await verifyPaymentReceiptImage({
-    imageBuffer: buffer,
-    mimeType: file.type,
-    expectedAmountPkr: order.total_pkr,
-    methodLabel: methodRow?.label ?? order.payment_method,
-  });
-
-  let nextPaymentStatus: PaymentStatus = 'proof_submitted';
-  let aiNote = 'Screenshot uploaded. Awaiting harbor team check.';
-
-  if (aiResult) {
-    aiNote = aiResult.summary;
-    if (aiResult.isReceipt && aiResult.matchesExpected) {
-      nextPaymentStatus = 'ai_verified';
-    } else {
-      nextPaymentStatus = 'needs_review';
-    }
-  }
+  const initialPaymentStatus: PaymentStatus = 'proof_submitted';
+  const initialAiNote = 'Screenshot uploaded. Awaiting harbor team check.';
 
   const { error: updateError } = await supabase
     .from('orders')
     .update({
       payment_proof_url: publicUrl,
-      payment_status: nextPaymentStatus,
-      payment_ai_note: aiNote,
+      payment_status: initialPaymentStatus,
+      payment_ai_note: initialAiNote,
     })
     .eq('id', order.id);
 
@@ -141,10 +120,46 @@ export const POST = withApiHandler(API_ROUTE_POLICIES.paymentProof, async ({ req
     );
   }
 
+  after(async () => {
+    try {
+      const { data: methodRow } = await supabase
+        .from('payment_methods')
+        .select('label')
+        .eq('slug', order.payment_method)
+        .maybeSingle();
+
+      const aiResult = await verifyPaymentReceiptImage({
+        imageBuffer: buffer,
+        mimeType: file.type,
+        expectedAmountPkr: order.total_pkr,
+        methodLabel: methodRow?.label ?? order.payment_method,
+      });
+
+      if (!aiResult) return;
+
+      const nextPaymentStatus: PaymentStatus =
+        aiResult.isReceipt && aiResult.matchesExpected
+          ? 'ai_verified'
+          : 'needs_review';
+
+      await supabase
+        .from('orders')
+        .update({
+          payment_status: nextPaymentStatus,
+          payment_ai_note: aiResult.summary,
+        })
+        .eq('id', order.id)
+        .eq('payment_proof_url', publicUrl)
+        .neq('payment_status', 'paid');
+    } catch (error) {
+      console.error('Background payment receipt AI verification failed:', error);
+    }
+  });
+
   return {
     ok: true,
-    paymentStatus: nextPaymentStatus,
+    paymentStatus: initialPaymentStatus,
     paymentProofUrl: publicUrl,
-    paymentAiNote: aiNote,
+    paymentAiNote: initialAiNote,
   };
 });

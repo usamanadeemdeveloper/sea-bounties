@@ -251,8 +251,8 @@ export function AdminDashboard({
         </Select>
       </div>
 
-      <div className="flex flex-col gap-6 md:flex-row md:items-start">
-        <aside className="hidden w-56 shrink-0 rounded-2xl border border-sand-200 bg-white p-3 shadow-sm md:sticky md:top-6 md:block">
+      <div className="flex flex-col gap-6 md:flex-row md:items-stretch">
+        <aside className="hidden w-56 shrink-0 rounded-2xl border border-sand-200 bg-white p-3 shadow-sm md:flex md:h-136 md:flex-col md:overflow-y-auto">
           <nav aria-label="Harbor Console Sections" className="space-y-4">
             {navGroups.map((group) => (
               <div key={group.group} className="space-y-1">
@@ -293,7 +293,7 @@ export function AdminDashboard({
         </aside>
 
         {/* Active Section */}
-        <main className="min-w-0 flex-1">
+        <main className="min-w-0 flex-1 md:h-136 md:overflow-y-auto md:pr-1">
         {activeTab === "batches" && (
           <BatchManager batches={batches} speciesList={speciesList} />
         )}
