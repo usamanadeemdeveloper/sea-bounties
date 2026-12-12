@@ -1,6 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { VoiceTranscribeEndpoint } from '@/features/ai/schemas/ai.schema';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import { HttpError, httpClient } from '@/lib/api/httpClient';
 
 interface UseVoiceRecorderOptions {
   context: 'admin' | 'support';
@@ -92,25 +95,21 @@ export function useVoiceRecorder({ context, onTranscribed }: UseVoiceRecorderOpt
           formData.append('audio', audioBlob, 'voice.webm');
           formData.append('context', context);
 
-          const res = await fetch('/api/ai/voice', {
-            method: 'POST',
-            body: formData,
-          });
+          const data = await httpClient.postForm<VoiceTranscribeEndpoint>(
+            API_ENDPOINTS.ai.voice,
+            formData
+          );
 
-          const data = (await res.json()) as {
-            ok: boolean;
-            transcript?: string;
-            message?: string;
-          };
-
-          if (!res.ok || !data.ok || !data.transcript) {
+          if (!data.ok || !data.transcript) {
             setVoiceError(data.message ?? 'Could not understand audio.');
             return;
           }
 
           onTranscribed(data.transcript);
-        } catch {
-          setVoiceError('Network error while transcribing voice.');
+        } catch (err) {
+          setVoiceError(
+            err instanceof HttpError ? err.message : 'Network error while transcribing voice.'
+          );
         } finally {
           setIsTranscribing(false);
         }

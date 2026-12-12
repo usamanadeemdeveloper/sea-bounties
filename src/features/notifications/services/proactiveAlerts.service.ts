@@ -1,9 +1,9 @@
+import { PROACTIVE_ALERTS_SYSTEM_PROMPT } from '@/lib/ai/prompts';
 import { generateAiCompletion } from '@/lib/ai/provider';
 import { formatWeight } from '@/lib/formatters/weight';
 import { claimProactiveAlertLock } from '@/lib/security/rateLimit';
-import type { Database } from '@/lib/supabase/database.types';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { createClient } from '@supabase/supabase-js';
 import { sendNotification, setVapidDetails } from 'web-push';
 import { z } from 'zod';
 
@@ -34,15 +34,7 @@ export interface DispatchAlertsResult {
 }
 
 async function getPrivilegedSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const secretKey =
-    process.env.SUPABASE_SECRET_KEY;
-  if (url && secretKey) {
-    return createClient<Database>(url, secretKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-  }
-  return createSupabaseServerClient();
+  return createSupabaseAdminClient() ?? (await createSupabaseServerClient());
 }
 
 export async function dispatchProactiveCatchAlerts({
@@ -160,10 +152,7 @@ export async function dispatchProactiveCatchAlerts({
   }
 
   const aiRes = await generateAiCompletion({
-    systemPrompt: `You write short, warm Karachi seafood push notifications for Sea Bounties.
-For each item, generate a crisp title (max 55 chars) and body (max 140 chars).
-If customerName is present, greet them by first name. If alertType is "low_stock", mention the remaining weight urgently.
-Return ONLY valid JSON: {"alerts":[{"subscriptionId":"...","title":"...","body":"..."}]}`,
+    systemPrompt: PROACTIVE_ALERTS_SYSTEM_PROMPT,
     messages: [
       {
         role: 'user',

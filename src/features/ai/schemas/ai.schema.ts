@@ -78,3 +78,59 @@ export const supportChatRequestSchema = z.object({
     .min(1)
     .max(12),
 });
+
+import type { ApiEndpointContract } from '@/lib/api/httpClient';
+
+export interface AdminAutofillSpeciesRequest {
+  mode: 'autofill_species';
+  prompt: string;
+}
+
+export interface AdminAutofillSpeciesResponse {
+  ok: boolean;
+  provider?: 'gemini' | 'groq';
+  data?: SpeciesAutofillResult;
+}
+
+export type AdminAutofillSpeciesEndpoint = ApiEndpointContract<
+  AdminAutofillSpeciesRequest,
+  AdminAutofillSpeciesResponse
+>;
+
+export interface AdminCopilotCommandRequest {
+  mode: 'command';
+  prompt: string;
+}
+
+export interface AdminCopilotCommandResponse {
+  ok: boolean;
+  provider?: 'gemini' | 'groq';
+  plan?: AdminCopilotPlan;
+  message?: string;
+}
+
+export type AdminCopilotCommandEndpoint = ApiEndpointContract<
+  AdminCopilotCommandRequest,
+  AdminCopilotCommandResponse
+>;
+
+export interface SupportConciergeRequest {
+  messages: Array<{
+    role: 'user' | 'assistant';
+    content: string;
+  }>;
+}
+
+export type SupportConciergeEndpoint = ApiEndpointContract<
+  SupportConciergeRequest,
+  ReadableStream<Uint8Array>
+>;
+
+export interface VoiceTranscribeResponse {
+  ok: boolean;
+  provider?: 'gemini' | 'groq';
+  transcript?: string;
+  message?: string;
+}
+
+export type VoiceTranscribeEndpoint = ApiEndpointContract<FormData, VoiceTranscribeResponse>;

@@ -7,6 +7,9 @@ import { useAdminActionForm } from '../hooks/useAdminActionForm';
 import { useCreateSpeciesForm } from '../hooks/useCreateSpeciesForm';
 import { useCatchImageUpload } from '../hooks/useCatchImageUpload';
 import { updateSpeciesAction } from '../actions/species.action';
+import type { AdminAutofillSpeciesEndpoint } from '@/features/ai/schemas/ai.schema';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import { HttpError, httpClient } from '@/lib/api/httpClient';
 import { useToast } from '@/components/ui/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -90,27 +93,13 @@ export function SpeciesFormDialog({
 
     setIsAutoFilling(true);
     try {
-      const res = await fetch('/api/ai/admin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'autofill_species', prompt: query }),
-      });
+      const json = await httpClient.post<AdminAutofillSpeciesEndpoint>(
+        API_ENDPOINTS.ai.admin,
+        { mode: 'autofill_species', prompt: query }
+      );
 
-      const json = (await res.json()) as {
-        ok: boolean;
-        message?: string;
-        data?: {
-          localName: string;
-          originWaters: string;
-          tasteProfile: string;
-          description: string;
-          suggestedCategoryId?: string;
-          suggestedCutIds?: string[];
-        };
-      };
-
-      if (!res.ok || !json.ok || !json.data) {
-        showToast(json.message ?? 'Could not auto-fill species details.', 'error');
+      if (!json.ok || !json.data) {
+        showToast('Could not auto-fill species details.', 'error');
         return;
       }
 
@@ -125,8 +114,12 @@ export function SpeciesFormDialog({
         setSelectedCutIds(json.data.suggestedCutIds);
       }
       showToast('AI filled Karachi market details!', 'success');
-    } catch {
-      showToast('Network error during AI Auto-Fill.', 'error');
+    } catch (error) {
+      const message =
+        error instanceof HttpError
+          ? error.message
+          : 'Network error during AI Auto-Fill.';
+      showToast(message, 'error');
     } finally {
       setIsAutoFilling(false);
     }

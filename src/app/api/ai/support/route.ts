@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server';
-import { checkAiSupportRateLimit } from '@/lib/security/rateLimit';
+import { buildSupportConciergePrompt } from '@/lib/ai/prompts';
 import { streamAiCompletion } from '@/lib/ai/provider';
+import { API_ROUTE_POLICIES } from '@/lib/api/routePolicies';
+import { apiErrorResponse, withApiHandler } from '@/lib/api/withApiHandler';
 import { createSupabasePublicClient } from '@/lib/supabase/server';
 import {
   getActiveCatchBatches,
@@ -8,7 +9,6 @@ import {
   getActiveDeliveryZones,
   getStoreSettings,
 } from '@/features/catalog/repositories/catalog.repository';
-import { supportChatRequestSchema } from '@/features/ai/schemas/ai.schema';
 import { formatPkr } from '@/lib/formatters/currency';
 import { formatWeight } from '@/lib/formatters/weight';
 
@@ -32,38 +32,10 @@ async function lookupSafeOrderStatus(lastUserMessage: string): Promise<string | 
   return `Order ${data.order_code}: status=${data.status}, slot=${data.delivery_slot}, total=${formatPkr(data.total_pkr)}.`;
 }
 
-export async function POST(req: Request) {
-  const forwarded = req.headers.get('x-forwarded-for') ?? 'local';
-  const clientIp = forwarded.split(',')[0]?.trim() || 'local';
-
-  const allowed = await checkAiSupportRateLimit(clientIp);
-  if (!allowed) {
-    return NextResponse.json(
-      { ok: false, code: 'RATE_LIMITED', message: 'Please wait a few minutes before sending more messages.' },
-      { status: 429 }
-    );
-  }
-
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, code: 'VALIDATION_ERROR', message: 'Invalid JSON request.' },
-      { status: 400 }
-    );
-  }
-
-  const parsed = supportChatRequestSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { ok: false, code: 'VALIDATION_ERROR', message: 'Message cannot be empty.' },
-      { status: 400 }
-    );
-  }
-
-  const messages = parsed.data.messages;
-  const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+export const POST = withApiHandler(API_ROUTE_POLICIES.aiSupport, async ({ body }) => {
+  const messages = body.messages;
+  const lastUserMessage =
+    [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
 
   const [batches, zones, slots, settings, orderNote] = await Promise.all([
     getActiveCatchBatches(),
@@ -91,15 +63,14 @@ export async function POST(req: Request) {
     window: z.estimatedWindow,
   }));
 
-  const systemPrompt = `You are the Sea Bounties Karachi Catch Concierge — a helpful, warm seafood specialist.
-Answer concisely in 2–4 short sentences (or compact bullets). Support English and Roman Urdu naturally.
-NEVER invent fish, prices, or delivery zones not in the live data below.
-Storefront status: ${settings.isStoreOpen ? 'Open for orders' : 'Currently paused for dispatch'}.
-${settings.harborNotice ? `Harbor notice: ${settings.harborNotice}` : ''}
-Today's Live Catch: ${JSON.stringify(inventorySummary)}
-Karachi Delivery Zones: ${JSON.stringify(zoneSummary)}
-Delivery Slots: ${slots.map((s) => s.label).join(', ')}
-${orderNote ? `Order Lookup Result: ${orderNote}` : ''}`;
+  const systemPrompt = buildSupportConciergePrompt({
+    isStoreOpen: settings.isStoreOpen,
+    harborNotice: settings.harborNotice,
+    inventorySummary,
+    zoneSummary,
+    slotLabels: slots.map((s) => s.label),
+    orderNote,
+  });
 
   const streamRes = await streamAiCompletion({
     systemPrompt,
@@ -109,10 +80,7 @@ ${orderNote ? `Order Lookup Result: ${orderNote}` : ''}`;
   });
 
   if (!streamRes.ok) {
-    return NextResponse.json(
-      { ok: false, code: streamRes.code, message: streamRes.message },
-      { status: 503 }
-    );
+    return apiErrorResponse(streamRes.code, streamRes.message, 503);
   }
 
   return new Response(streamRes.stream, {
@@ -122,4 +90,4 @@ ${orderNote ? `Order Lookup Result: ${orderNote}` : ''}`;
       'X-AI-Provider': streamRes.provider,
     },
   });
-}
+});

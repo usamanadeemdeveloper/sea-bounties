@@ -1,50 +1,15 @@
-import type { Database } from '@/lib/supabase/database.types';
+import { API_ROUTE_POLICIES } from '@/lib/api/routePolicies';
+import { apiErrorResponse, withApiHandler } from '@/lib/api/withApiHandler';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { createClient } from '@supabase/supabase-js';
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
 
-const subscribeSchema = z.object({
-  endpoint: z.string().url(),
-  keys: z.object({
-    p256dh: z.string().min(10),
-    auth: z.string().min(5),
-  }),
-  customerPhone: z.string().trim().max(30).optional(),
-  speciesId: z.string().uuid().optional(),
-});
-
-async function getPushClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const secretKey =
-    process.env.SUPABASE_SECRET_KEY;
-  if (url && secretKey) {
-    return createClient<Database>(url, secretKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-  }
-  return createSupabaseServerClient();
-}
-
-export async function POST(req: Request) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, message: 'Invalid JSON' }, { status: 400 });
-  }
-
-  const parsed = subscribeSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ ok: false, message: 'Invalid push subscription.' }, { status: 400 });
-  }
-
-  const supabase = await getPushClient();
+export const POST = withApiHandler(API_ROUTE_POLICIES.pushSubscribe, async ({ body }) => {
+  const supabase = createSupabaseAdminClient() ?? (await createSupabaseServerClient());
   if (!supabase) {
-    return NextResponse.json({ ok: true, demo: true });
+    return { ok: true, demo: true };
   }
 
-  const { endpoint, keys, customerPhone, speciesId } = parsed.data;
+  const { endpoint, keys, customerPhone, speciesId } = body;
   const { error } = await supabase.from('push_subscriptions').upsert(
     {
       endpoint,
@@ -59,8 +24,8 @@ export async function POST(req: Request) {
   );
 
   if (error) {
-    return NextResponse.json({ ok: false, message: 'Could not save subscription.' }, { status: 500 });
+    return apiErrorResponse('DATABASE_ERROR', 'Could not save subscription.', 500);
   }
 
-  return NextResponse.json({ ok: true });
-}
+  return { ok: true };
+});

@@ -1,3 +1,11 @@
+import type { ZodType } from 'zod';
+import {
+  VOICE_SYSTEM_PROMPT,
+  buildReceiptVerificationPrompt,
+} from '@/lib/ai/prompts';
+import { EXTERNAL_API_ENDPOINTS } from '@/lib/api/endpoints';
+import { type ApiEndpointContract, httpClient } from '@/lib/api/httpClient';
+
 export type AiProviderName = 'gemini' | 'groq';
 
 export interface AiChatMessage {
@@ -37,6 +45,58 @@ export type AiStreamResult =
       message: string;
     };
 
+interface GeminiResponseJson {
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string }> };
+  }>;
+}
+
+type GeminiPart =
+  | { text: string }
+  | { inline_data: { mime_type: string; data: string } };
+
+interface GeminiRequestBody {
+  system_instruction: { parts: Array<{ text: string }> };
+  contents: Array<{ role: 'user' | 'model'; parts: GeminiPart[] }>;
+  generationConfig: {
+    temperature: number;
+    maxOutputTokens: number;
+    responseMimeType?: string;
+  };
+}
+
+interface GroqResponseJson {
+  choices?: Array<{ message?: { content?: string } }>;
+}
+
+interface GroqTranscriptionResponse {
+  text?: string;
+}
+
+interface GroqRequestBody {
+  model: string;
+  temperature: number;
+  max_tokens: number;
+  stream?: boolean;
+  response_format?: { type: 'json_object' };
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+}
+
+type GeminiGenerateEndpoint = ApiEndpointContract<GeminiRequestBody, GeminiResponseJson>;
+type GeminiStreamEndpoint = ApiEndpointContract<
+  GeminiRequestBody,
+  ReadableStream<Uint8Array>
+>;
+type GroqChatEndpoint = ApiEndpointContract<GroqRequestBody, GroqResponseJson>;
+type GroqStreamEndpoint = ApiEndpointContract<
+  GroqRequestBody,
+  ReadableStream<Uint8Array>
+>;
+type GroqTranscriptionEndpoint = ApiEndpointContract<
+  FormData,
+  GroqTranscriptionResponse
+>;
+
 async function callGemini({
   systemPrompt,
   messages,
@@ -48,14 +108,12 @@ async function callGemini({
   if (!apiKey) return null;
 
   const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = EXTERNAL_API_ENDPOINTS.gemini.generateContent(model, apiKey);
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({
+    const json = await httpClient.post<GeminiGenerateEndpoint>(
+      url,
+      {
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents: messages.map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
@@ -66,16 +124,10 @@ async function callGemini({
           maxOutputTokens: maxTokens,
           ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
         },
-      }),
-    });
+      },
+      { signal: AbortSignal.timeout(15000) }
+    );
 
-    if (!res.ok) return null;
-
-    const json = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
     const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     return text || null;
   } catch {
@@ -96,14 +148,9 @@ async function callGroq({
   const model = process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
 
   try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({
+    const json = await httpClient.post<GroqChatEndpoint>(
+      EXTERNAL_API_ENDPOINTS.groq.chatCompletions,
+      {
         model,
         temperature,
         max_tokens: maxTokens,
@@ -112,14 +159,13 @@ async function callGroq({
           { role: 'system', content: systemPrompt },
           ...messages.map((m) => ({ role: m.role, content: m.content })),
         ],
-      }),
-    });
+      },
+      {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(15000),
+      }
+    );
 
-    if (!res.ok) return null;
-
-    const json = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
     const text = json.choices?.[0]?.message?.content?.trim();
     return text || null;
   } catch {
@@ -181,14 +227,12 @@ async function openGeminiStream({
   if (!apiKey) return null;
 
   const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+  const url = EXTERNAL_API_ENDPOINTS.gemini.streamGenerateContent(model, apiKey);
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({
+    const body = await httpClient.postStream<GeminiStreamEndpoint>(
+      url,
+      {
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents: messages.map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
@@ -198,15 +242,12 @@ async function openGeminiStream({
           temperature,
           maxOutputTokens: maxTokens,
         },
-      }),
-    });
+      },
+      { signal: AbortSignal.timeout(20000) }
+    );
 
-    if (!res.ok || !res.body) return null;
-
-    return createSseTextStream(res.body, (payload) => {
-      const json = JSON.parse(payload) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
+    return createSseTextStream(body, (payload) => {
+      const json = JSON.parse(payload) as GeminiResponseJson;
       return json.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
     });
   } catch {
@@ -226,14 +267,9 @@ async function openGroqStream({
   const model = process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
 
   try {
-    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({
+    const body = await httpClient.postStream<GroqStreamEndpoint>(
+      EXTERNAL_API_ENDPOINTS.groq.chatCompletions,
+      {
         model,
         stream: true,
         temperature,
@@ -242,12 +278,14 @@ async function openGroqStream({
           { role: 'system', content: systemPrompt },
           ...messages.map((m) => ({ role: m.role, content: m.content })),
         ],
-      }),
-    });
+      },
+      {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(20000),
+      }
+    );
 
-    if (!res.ok || !res.body) return null;
-
-    return createSseTextStream(res.body, (payload) => {
+    return createSseTextStream(body, (payload) => {
       const json = JSON.parse(payload) as {
         choices?: Array<{ delta?: { content?: string } }>;
       };
@@ -291,6 +329,58 @@ export async function generateAiCompletion(
     code: 'AI_PROVIDER_ERROR',
     message: 'AI providers are temporarily busy. Please try again in a moment.',
   };
+}
+
+export type AiJsonResult<T> =
+  | {
+      ok: true;
+      provider: AiProviderName;
+      data: T;
+    }
+  | {
+      ok: false;
+      code: 'AI_NOT_CONFIGURED' | 'AI_PROVIDER_ERROR' | 'AI_PARSE_ERROR';
+      status: 502 | 503;
+      message: string;
+    };
+
+/**
+ * Generates a JSON-mode AI completion and validates it against a Zod schema.
+ */
+export async function generateValidatedAiJson<T>(
+  options: Omit<GenerateAiTextOptions, 'jsonMode'> & {
+    schema: ZodType<T>;
+    invalidSchemaMessage?: string;
+    parseErrorMessage?: string;
+  }
+): Promise<AiJsonResult<T>> {
+  const { schema, invalidSchemaMessage, parseErrorMessage, ...aiOptions } = options;
+  const aiRes = await generateAiCompletion({ ...aiOptions, jsonMode: true });
+
+  if (!aiRes.ok) {
+    return { ok: false, code: aiRes.code, status: 503, message: aiRes.message };
+  }
+
+  try {
+    const parsedJson = JSON.parse(aiRes.text);
+    const validated = schema.safeParse(parsedJson);
+    if (!validated.success) {
+      return {
+        ok: false,
+        code: 'AI_PARSE_ERROR',
+        status: 502,
+        message: invalidSchemaMessage ?? 'AI returned incomplete data.',
+      };
+    }
+    return { ok: true, provider: aiRes.provider, data: validated.data };
+  } catch {
+    return {
+      ok: false,
+      code: 'AI_PARSE_ERROR',
+      status: 502,
+      message: parseErrorMessage ?? 'Could not parse AI response.',
+    };
+  }
 }
 
 /**
@@ -345,13 +435,6 @@ export type AiVoiceResult =
       message: string;
     };
 
-const VOICE_SYSTEM_PROMPT = `You are a voice-to-intent transcriber for Sea Bounties (Karachi fresh fish delivery).
-The speaker may use Urdu, Roman Urdu, English, or mixed Urdu+English, and may pause, hesitate, or self-correct mid-sentence.
-Rules:
-1. Resolve self-corrections and false starts cleanly (e.g. "20 kilo... nahi sorry 25 kilo White Pomfret" -> "25 kg White Pomfret").
-2. Keep numbers, prices, fish names, Karachi areas (DHA, Clifton, Gulshan, PECHS, etc.), and order codes (SB-...) exact.
-3. Output ONLY the clean final sentence or command in natural English/Roman Urdu—no quotes, no explanations.`;
-
 async function transcribeWithGemini({
   audioBuffer,
   mimeType,
@@ -360,16 +443,14 @@ async function transcribeWithGemini({
   if (!apiKey) return null;
 
   const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = EXTERNAL_API_ENDPOINTS.gemini.generateContent(model, apiKey);
   const base64Audio = Buffer.from(audioBuffer).toString('base64');
   const cleanMime = mimeType.split(';')[0] || 'audio/webm';
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({
+    const json = await httpClient.post<GeminiGenerateEndpoint>(
+      url,
+      {
         system_instruction: { parts: [{ text: VOICE_SYSTEM_PROMPT }] },
         contents: [
           {
@@ -384,13 +465,10 @@ async function transcribeWithGemini({
           temperature: 0.1,
           maxOutputTokens: 250,
         },
-      }),
-    });
+      },
+      { signal: AbortSignal.timeout(20000) }
+    );
 
-    if (!res.ok) return null;
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
     return json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
   } catch {
     return null;
@@ -412,15 +490,15 @@ async function transcribeWithGroq({
   form.append('temperature', '0');
 
   try {
-    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(20000),
-      body: form,
-    });
+    const json = await httpClient.postForm<GroqTranscriptionEndpoint>(
+      EXTERNAL_API_ENDPOINTS.groq.audioTranscriptions,
+      form,
+      {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(20000),
+      }
+    );
 
-    if (!res.ok) return null;
-    const json = (await res.json()) as { text?: string };
     const rawText = json.text?.trim();
     if (!rawText) return null;
 
@@ -494,24 +572,16 @@ export async function verifyPaymentReceiptImage(options: {
   if (!apiKey) return null;
 
   const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = EXTERNAL_API_ENDPOINTS.gemini.generateContent(model, apiKey);
   const base64Image = Buffer.from(options.imageBuffer).toString('base64');
   const cleanMime = options.mimeType.split(';')[0] || 'image/jpeg';
 
-  const systemPrompt = `You verify Pakistani payment screenshots (JazzCash, Easypaisa, Raast, SadaPay, NayaPay, Meezan/HBL/UBL IBFT).
-Return strict JSON with keys:
-- "isReceipt": boolean (true if image is a genuine payment/transfer receipt)
-- "detectedAmountPkr": number | null (numeric PKR amount transferred, e.g. 5450)
-- "transactionId": string | null (TID / Reference / IBFT ID if visible)
-- "matchesExpected": boolean (true if isReceipt is true and detectedAmountPkr equals ${options.expectedAmountPkr} within +/- 5 PKR)
-- "summary": string (1 short sentence under 140 chars summarizing what was detected, e.g. "JazzCash receipt for Rs. 5,450 (TID: 019283) matches order total.")`;
+  const systemPrompt = buildReceiptVerificationPrompt(options.expectedAmountPkr);
 
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({
+    const json = await httpClient.post<GeminiGenerateEndpoint>(
+      url,
+      {
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents: [
           {
@@ -529,13 +599,10 @@ Return strict JSON with keys:
           maxOutputTokens: 300,
           responseMimeType: 'application/json',
         },
-      }),
-    });
+      },
+      { signal: AbortSignal.timeout(20000) }
+    );
 
-    if (!res.ok) return null;
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
     const raw = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     if (!raw) return null;
 

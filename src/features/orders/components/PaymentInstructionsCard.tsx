@@ -13,12 +13,25 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { PaymentMethodOption } from '@/features/catalog/types/catalog.types';
 import type { PaymentStatus } from '@/features/orders/types/order.types';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import { type ApiEndpointContract, HttpError, httpClient } from '@/lib/api/httpClient';
 import { formatPkrLocalized, localizePaymentMethod } from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
 import { Skeleton } from '@/components/ui/skeleton';
+
+interface PaymentProofUploadResponse {
+  paymentStatus?: PaymentStatus;
+  paymentProofUrl?: string;
+  paymentAiNote?: string;
+}
+
+type PaymentProofUploadEndpoint = ApiEndpointContract<
+  FormData,
+  PaymentProofUploadResponse
+>;
 
 interface PaymentInstructionsCardProps {
   orderCode: string;
@@ -83,21 +96,10 @@ export function PaymentInstructionsCard({
       form.append('orderCode', orderCode);
       form.append('file', file);
 
-      const res = await fetch('/api/orders/payment-proof', {
-        method: 'POST',
-        body: form,
-      });
-      const json = (await res.json()) as {
-        error?: string;
-        paymentStatus?: PaymentStatus;
-        paymentProofUrl?: string;
-        paymentAiNote?: string;
-      };
-
-      if (!res.ok) {
-        toast.error(json.error ?? 'Could not upload screenshot.');
-        return;
-      }
+      const json = await httpClient.postForm<PaymentProofUploadEndpoint>(
+        API_ENDPOINTS.orders.paymentProof,
+        form
+      );
 
       if (json.paymentStatus) setStatus(json.paymentStatus);
       if (json.paymentProofUrl) setProofUrl(json.paymentProofUrl);
@@ -108,8 +110,12 @@ export function PaymentInstructionsCard({
           ? t.orderConfirmation.statusAiVerified
           : t.orderConfirmation.statusProofSubmitted
       );
-    } catch {
-      toast.error('Network error while uploading screenshot.');
+    } catch (error) {
+      const message =
+        error instanceof HttpError
+          ? error.message
+          : 'Network error while uploading screenshot.';
+      toast.error(message);
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

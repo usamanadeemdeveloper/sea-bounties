@@ -1,7 +1,9 @@
 import { verifyPaymentReceiptImage } from '@/lib/ai/provider';
+import { API_ROUTE_POLICIES } from '@/lib/api/routePolicies';
+import { apiErrorResponse, withApiHandler } from '@/lib/api/withApiHandler';
+import { AppError, NotFoundError } from '@/lib/errors/appError';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import type { Database } from '@/lib/supabase/database.types';
-import { createClient } from '@supabase/supabase-js';
-import { NextResponse } from 'next/server';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = new Set([
@@ -11,54 +13,47 @@ const ALLOWED_TYPES = new Set([
   'image/avif',
 ]);
 
-function getAdminClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const secretKey =
-    process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secretKey) return null;
-  return createClient<Database>(url, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
-
-export async function POST(request: Request) {
-  const supabase = getAdminClient();
+export const POST = withApiHandler(API_ROUTE_POLICIES.paymentProof, async ({ req }) => {
+  const supabase = createSupabaseAdminClient();
   if (!supabase) {
-    return NextResponse.json(
-      { error: 'Payment proof uploads require Supabase configuration.' },
-      { status: 503 }
+    return apiErrorResponse(
+      'SERVICE_UNAVAILABLE',
+      'Payment proof uploads require Supabase configuration.',
+      503
     );
   }
 
   let formData: FormData;
   try {
-    formData = await request.formData();
+    formData = await req.formData();
   } catch {
-    return NextResponse.json({ error: 'Invalid form upload.' }, { status: 400 });
+    throw new AppError('VALIDATION_ERROR', 'Invalid form upload.', 400);
   }
 
   const orderCode = String(formData.get('orderCode') ?? '').trim();
   const file = formData.get('file');
 
   if (!orderCode) {
-    return NextResponse.json({ error: 'Order code is required.' }, { status: 400 });
+    throw new AppError('VALIDATION_ERROR', 'Order code is required.', 400);
   }
 
   if (!(file instanceof File) || file.size === 0) {
-    return NextResponse.json({ error: 'Please select a receipt image.' }, { status: 400 });
+    throw new AppError('VALIDATION_ERROR', 'Please select a receipt image.', 400);
   }
 
   if (!ALLOWED_TYPES.has(file.type)) {
-    return NextResponse.json(
-      { error: 'Only JPEG, PNG, WebP, or AVIF screenshots are allowed.' },
-      { status: 400 }
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'Only JPEG, PNG, WebP, or AVIF screenshots are allowed.',
+      400
     );
   }
 
   if (file.size > MAX_BYTES) {
-    return NextResponse.json(
-      { error: 'Screenshot must be 5 MB or smaller.' },
-      { status: 400 }
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'Screenshot must be 5 MB or smaller.',
+      400
     );
   }
 
@@ -69,13 +64,14 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (orderError || !order) {
-    return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
+    throw new NotFoundError('Order not found.');
   }
 
   if (order.payment_status === 'paid') {
-    return NextResponse.json(
-      { error: 'Payment for this order is already confirmed.' },
-      { status: 400 }
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'Payment for this order is already confirmed.',
+      400
     );
   }
 
@@ -91,9 +87,10 @@ export async function POST(request: Request) {
     });
 
   if (uploadError) {
-    return NextResponse.json(
-      { error: 'Could not upload screenshot right now. Please try again.' },
-      { status: 500 }
+    return apiErrorResponse(
+      'STORAGE_ERROR',
+      'Could not upload screenshot right now. Please try again.',
+      500
     );
   }
 
@@ -137,15 +134,17 @@ export async function POST(request: Request) {
     .eq('id', order.id);
 
   if (updateError) {
-    return NextResponse.json(
-      { error: 'Screenshot uploaded, but failed to attach to order.' },
-      { status: 500 }
+    return apiErrorResponse(
+      'DATABASE_ERROR',
+      'Screenshot uploaded, but failed to attach to order.',
+      500
     );
   }
 
-  return NextResponse.json({
+  return {
+    ok: true,
     paymentStatus: nextPaymentStatus,
     paymentProofUrl: publicUrl,
     paymentAiNote: aiNote,
-  });
-}
+  };
+});

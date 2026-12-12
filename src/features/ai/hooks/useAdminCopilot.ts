@@ -5,8 +5,13 @@ import type { StoreSettings } from '@/features/catalog/types/catalog.types';
 import { createBatchAction } from '@/features/admin/actions/batch.action';
 import { updateOrderStatusAction } from '@/features/admin/actions/orderStatus.action';
 import { updateStoreSettingsAction } from '@/features/admin/actions/settings.action';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import { HttpError, httpClient } from '@/lib/api/httpClient';
 import { useToast } from '@/components/ui/ToastContext';
-import type { AdminCopilotPlan } from '../schemas/ai.schema';
+import type {
+  AdminCopilotCommandEndpoint,
+  AdminCopilotPlan,
+} from '../schemas/ai.schema';
 
 export function useAdminCopilot(storeSettings: StoreSettings) {
   const [open, setOpen] = useState(false);
@@ -27,28 +32,22 @@ export function useAdminCopilot(storeSettings: StoreSettings) {
     setPlan(null);
 
     try {
-      const res = await fetch('/api/ai/admin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'command', prompt: text }),
-      });
+      const data = await httpClient.post<AdminCopilotCommandEndpoint>(
+        API_ENDPOINTS.ai.admin,
+        { mode: 'command', prompt: text }
+      );
 
-      const data = (await res.json()) as {
-        ok: boolean;
-        provider?: 'gemini' | 'groq';
-        plan?: AdminCopilotPlan;
-        message?: string;
-      };
-
-      if (!res.ok || !data.ok || !data.plan) {
+      if (!data.ok || !data.plan) {
         setErrorMessage(data.message ?? 'Could not process command.');
         return;
       }
 
       setProvider(data.provider ?? null);
       setPlan(data.plan);
-    } catch {
-      setErrorMessage('Network error while contacting AI Copilot.');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof HttpError ? err.message : 'Network error while contacting AI Copilot.'
+      );
     } finally {
       setIsThinking(false);
     }

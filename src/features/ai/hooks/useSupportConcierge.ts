@@ -1,6 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SupportConciergeEndpoint } from '@/features/ai/schemas/ai.schema';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import { HttpError, httpClient } from '@/lib/api/httpClient';
 import type { AiChatMessage } from '@/lib/ai/provider';
 
 const INITIAL_MESSAGE: AiChatMessage = {
@@ -56,60 +59,50 @@ export function useSupportConcierge() {
         abortControllerRef.current = controller;
 
         try {
-          const res = await fetch('/api/ai/support', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messages: nextMessages.slice(-10) }),
-            signal: controller.signal,
-          });
+          const stream = await httpClient.postStream<SupportConciergeEndpoint>(
+            API_ENDPOINTS.ai.support,
+            { messages: nextMessages.slice(-10) },
+            { signal: controller.signal }
+          );
 
-          if (!res.ok || !res.body) {
-            let message = 'Could not get a reply right now.';
-            try {
-              const errJson = (await res.json()) as { message?: string };
-              if (errJson.message) message = errJson.message;
-            } catch {
-              // Ignore non-JSON error
-            }
-            setErrorMessage(message);
-          } else {
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder();
-            let accumulated = '';
-            let addedBubble = false;
+          const reader = stream.getReader();
+          const decoder = new TextDecoder();
+          let accumulated = '';
+          let addedBubble = false;
 
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              const chunk = decoder.decode(value, { stream: true });
-              if (!chunk) continue;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const chunk = decoder.decode(value, { stream: true });
+            if (!chunk) continue;
 
-              accumulated += chunk;
-              if (!addedBubble) {
-                addedBubble = true;
-                setIsWaitingFirstToken(false);
-                conversation = [...conversation, { role: 'assistant', content: accumulated }];
-                setMessages(conversation);
-              } else {
-                const updated = [...conversation];
-                const lastIdx = updated.length - 1;
-                if (lastIdx >= 0 && updated[lastIdx]?.role === 'assistant') {
-                  updated[lastIdx] = { role: 'assistant', content: accumulated };
-                }
-                conversation = updated;
-                setMessages(conversation);
+            accumulated += chunk;
+            if (!addedBubble) {
+              addedBubble = true;
+              setIsWaitingFirstToken(false);
+              conversation = [...conversation, { role: 'assistant', content: accumulated }];
+              setMessages(conversation);
+            } else {
+              const updated = [...conversation];
+              const lastIdx = updated.length - 1;
+              if (lastIdx >= 0 && updated[lastIdx]?.role === 'assistant') {
+                updated[lastIdx] = { role: 'assistant', content: accumulated };
               }
+              conversation = updated;
+              setMessages(conversation);
             }
+          }
 
-            if (!addedBubble && !controller.signal.aborted) {
-              setErrorMessage('Received an empty reply. Please try again.');
-            }
+          if (!addedBubble && !controller.signal.aborted) {
+            setErrorMessage('Received an empty reply. Please try again.');
           }
         } catch (err: unknown) {
           if (err instanceof DOMException && err.name === 'AbortError') {
             break;
           }
-          setErrorMessage('Network error. Please try again.');
+          setErrorMessage(
+            err instanceof HttpError ? err.message : 'Network error. Please try again.'
+          );
         }
 
         currentPrompt = queueRef.current.shift();

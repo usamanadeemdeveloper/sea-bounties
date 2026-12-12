@@ -1,6 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import type { PushSubscribeEndpoint } from '@/features/notifications/schemas/push.schema';
+import { API_ENDPOINTS } from '@/lib/api/endpoints';
+import { HttpError, httpClient } from '@/lib/api/httpClient';
 import { useToast } from '@/components/ui/ToastContext';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
@@ -77,10 +80,9 @@ export function useCatchAlerts(options?: { customerPhone?: string; speciesId?: s
       });
 
       const json = subscription.toJSON();
-      const res = await fetch('/api/push/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await httpClient.post<PushSubscribeEndpoint>(
+        API_ENDPOINTS.push.subscribe,
+        {
           endpoint: subscription.endpoint,
           keys: {
             p256dh: json.keys?.p256dh ?? '',
@@ -88,18 +90,18 @@ export function useCatchAlerts(options?: { customerPhone?: string; speciesId?: s
           },
           customerPhone,
           speciesId,
-        }),
-      });
-
-      if (!res.ok) {
-        showToast('Could not save notification preference.', 'error');
-        return;
-      }
+        }
+      );
 
       setIsSubscribed(true);
       showToast('Fresh catch & low-stock alerts enabled!', 'success');
-    } catch {
-      showToast('Could not enable push alerts on this device.', 'error');
+    } catch (err) {
+      showToast(
+        err instanceof HttpError
+          ? 'Could not save notification preference.'
+          : 'Could not enable push alerts on this device.',
+        'error'
+      );
     } finally {
       setIsPending(false);
     }

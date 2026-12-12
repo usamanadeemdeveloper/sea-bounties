@@ -35,7 +35,9 @@ export default async function HomePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
       />
 
       {(!settings.isStoreOpen || settings.harborNotice) && (
@@ -45,14 +47,15 @@ export default async function HomePage() {
       )}
 
       {/* Split Editorial Coastal Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-ocean-950 via-ocean-900 to-ocean-800 text-white">
+      <section className="relative overflow-hidden bg-linear-to-br from-ocean-950 via-ocean-900 to-ocean-800 text-white">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-20 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold text-ocean-100 ring-1 ring-white/15 backdrop-blur-sm">
               <Anchor className="h-3.5 w-3.5 text-ocean-500" />
               {settings.heroBadgeText}
             </span>
-            <h1 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-5xl sm:leading-[1.25]">
+            <h1 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-5xl sm:leading-tightpnpm typecheck && pnpm lint && pnpm build
+">
               {t.home.heroTitle}
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-relaxed text-ocean-100/85 sm:text-base">

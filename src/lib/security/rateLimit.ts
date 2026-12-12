@@ -1,4 +1,16 @@
+import { type ApiEndpointContract, httpClient } from '@/lib/api/httpClient';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+type UpstashPipelineItem = Array<string | number>;
+
+interface UpstashPipelineResult {
+  result?: number;
+}
+
+type UpstashPipelineEndpoint = ApiEndpointContract<
+  UpstashPipelineItem[],
+  UpstashPipelineResult[]
+>;
 
 interface RateLimitOptions {
   scope:
@@ -7,7 +19,9 @@ interface RateLimitOptions {
     | 'admin_upload'
     | 'ai_support'
     | 'ai_admin'
-    | 'ai_alert_lock';
+    | 'ai_alert_lock'
+    | 'payment_proof'
+    | 'push_subscribe';
   identifier: string;
   maxAttempts?: number;
   windowSeconds?: number;
@@ -26,20 +40,16 @@ async function checkWithUpstashRedis(
   }
 
   try {
-    const res = await fetch(`${redisUrl}/pipeline`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${redisToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify([
+    const json = await httpClient.post<UpstashPipelineEndpoint>(
+      `${redisUrl}/pipeline`,
+      [
         ['INCR', scopedKey],
         ['EXPIRE', scopedKey, windowSeconds, 'NX'],
-      ]),
-    });
-
-    if (!res.ok) return null;
-    const json = (await res.json()) as Array<{ result?: number }>;
+      ],
+      {
+        headers: { Authorization: `Bearer ${redisToken}` },
+      }
+    );
     const count = json[0]?.result ?? 1;
     return count <= maxAttempts;
   } catch {
@@ -128,5 +138,27 @@ export function claimProactiveAlertLock(key: string): Promise<boolean> {
     identifier: key,
     maxAttempts: 1,
     windowSeconds: 300,
+  });
+}
+
+export function getClientIp(request: Request): string {
+  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+}
+
+export function checkPaymentProofRateLimit(identifier: string): Promise<boolean> {
+  return checkRateLimit({
+    scope: 'payment_proof',
+    identifier,
+    maxAttempts: 6,
+    windowSeconds: 600,
+  });
+}
+
+export function checkPushSubscribeRateLimit(identifier: string): Promise<boolean> {
+  return checkRateLimit({
+    scope: 'push_subscribe',
+    identifier,
+    maxAttempts: 10,
+    windowSeconds: 600,
   });
 }

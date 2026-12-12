@@ -1,19 +1,9 @@
 import { NextResponse } from 'next/server';
-import { requireAdminSession } from '@/lib/supabase/auth';
+import { API_ROUTE_POLICIES } from '@/lib/api/routePolicies';
+import { withApiHandler } from '@/lib/api/withApiHandler';
 import { dispatchProactiveCatchAlerts } from '@/features/notifications/services/proactiveAlerts.service';
 
-export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET?.trim();
-  const authHeader = req.headers.get('authorization');
-  const isSecretAuthorized = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
-
-  if (!isSecretAuthorized) {
-    const adminAuth = await requireAdminSession();
-    if (!adminAuth.authorized) {
-      return NextResponse.json({ ok: false, message: 'Unauthorized' }, { status: 401 });
-    }
-  }
-
+export const POST = withApiHandler(API_ROUTE_POLICIES.proactiveAlerts, async () => {
   const result = await dispatchProactiveCatchAlerts({ trigger: 'manual' });
   return NextResponse.json(result, { status: result.ok ? 200 : 503 });
-}
+});
