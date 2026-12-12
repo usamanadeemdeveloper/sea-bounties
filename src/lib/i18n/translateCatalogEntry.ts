@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { TRANSLATION_SYSTEM_PROMPT } from '@/lib/ai/prompts';
-import { generateAiCompletion } from '@/lib/ai/provider';
+import { generateValidatedAiJson } from '@/lib/ai/provider';
 import type { LocaleTranslationsMap } from '@/features/catalog/types/catalog.types';
 
 const localeRecordSchema = z.object({
@@ -80,11 +80,11 @@ export async function translateCatalogEntry(options: {
   let aiRoman: Record<string, string> = {};
 
   try {
-    const completion = await generateAiCompletion({
+    const completion = await generateValidatedAiJson({
       systemPrompt: TRANSLATION_SYSTEM_PROMPT,
-      jsonMode: true,
+      schema: localeRecordSchema,
       temperature: 0.2,
-      maxTokens: 700,
+      maxTokens: 900,
       messages: [
         {
           role: 'user',
@@ -94,11 +94,8 @@ export async function translateCatalogEntry(options: {
     });
 
     if (completion.ok) {
-      const parsed = localeRecordSchema.safeParse(JSON.parse(completion.text));
-      if (parsed.success) {
-        aiUr = cleanEntries(parsed.data.ur);
-        aiRoman = cleanEntries(parsed.data.roman);
-      }
+      aiUr = cleanEntries(completion.data.ur);
+      aiRoman = cleanEntries(completion.data.roman);
     }
   } catch {
     // Non-blocking fallback: preserve manual translations and still allow DB save.

@@ -21,3 +21,6 @@ npm-debug.log*
 
 # supabase cli
 supabase/.temp
+
+# VS Code local settings
+.vscode/launch.json

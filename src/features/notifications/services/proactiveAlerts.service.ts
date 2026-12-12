@@ -110,17 +110,29 @@ export async function dispatchProactiveCatchAlerts({
 
   const cooledDownIds = new Set((logsRes.data ?? []).map((l) => l.subscription_id));
   const prefsByPhone = new Map((prefsRes.data ?? []).map((p) => [p.customer_phone, p]));
+  const batchBySpeciesId = new Map<string, (typeof batches)[number]>();
+  for (const batch of batches) {
+    if (!batchBySpeciesId.has(batch.species_id)) {
+      batchBySpeciesId.set(batch.species_id, batch);
+    }
+  }
 
   const candidates = subs
     .filter((sub) => !cooledDownIds.has(sub.id))
     .map((sub) => {
       const pref = sub.customer_phone ? prefsByPhone.get(sub.customer_phone) : undefined;
-      const favIds = new Set<string>([
+      const favIds = [
         ...(sub.favorite_species_ids ?? []),
         ...(pref?.top_species_id ? [pref.top_species_id] : []),
-      ]);
+      ];
 
-      const matchedFav = batches.find((b) => favIds.has(b.species_id));
+      let matchedFav: (typeof batches)[number] | undefined;
+      for (const favId of favIds) {
+        const candidate = batchBySpeciesId.get(favId);
+        if (candidate && (!matchedFav || candidate.remaining_grams < matchedFav.remaining_grams)) {
+          matchedFav = candidate;
+        }
+      }
       const chosenBatch = matchedFav ?? (trigger === 'new_batch' ? batches[0] : undefined);
       if (!chosenBatch) return null;
 
@@ -188,19 +200,18 @@ export async function dispatchProactiveCatchAlerts({
     }
   }
 
-  let sentCount = 0;
-  for (const item of candidates) {
-    const aiCopy = copyMap.get(item.subscription.id);
-    const title =
-      aiCopy?.title ??
-      (item.alertType === 'low_stock'
-        ? `Only ${item.remainingWeight} ${item.speciesName} left!`
-        : `Fresh ${item.speciesName} landed today`);
-    const body =
-      aiCopy?.body ??
-      `${item.customerName ? `${item.customerName.split(' ')[0]}, ` : ''}${item.speciesName} is Rs. ${item.pricePerKg}/kg at Keamari. Order before it sells out!`;
+  const deliveryResults = await Promise.allSettled(
+    candidates.map(async (item) => {
+      const aiCopy = copyMap.get(item.subscription.id);
+      const title =
+        aiCopy?.title ??
+        (item.alertType === 'low_stock'
+          ? `Only ${item.remainingWeight} ${item.speciesName} left!`
+          : `Fresh ${item.speciesName} landed today`);
+      const body =
+        aiCopy?.body ??
+        `${item.customerName ? `${item.customerName.split(' ')[0]}, ` : ''}${item.speciesName} is Rs. ${item.pricePerKg}/kg at Keamari. Order before it sells out!`;
 
-    try {
       await sendNotification(
         {
           endpoint: item.subscription.endpoint,
@@ -216,25 +227,49 @@ export async function dispatchProactiveCatchAlerts({
         })
       );
 
-      await supabase.from('notification_logs').insert({
+      return {
         subscription_id: item.subscription.id,
         batch_id: item.batchId,
         alert_type: item.alertType,
-      });
-      sentCount += 1;
-    } catch (err: unknown) {
-      const statusCode =
-        typeof err === 'object' && err !== null && 'statusCode' in err
-          ? (err as { statusCode?: number }).statusCode
-          : undefined;
-      if (statusCode === 404 || statusCode === 410) {
-        await supabase
+      };
+    })
+  );
+
+  const logRows: Array<{
+    subscription_id: string;
+    batch_id: string;
+    alert_type: 'low_stock' | 'morning_catch';
+  }> = [];
+  const expiredSubscriptionIds: string[] = [];
+
+  deliveryResults.forEach((res, idx) => {
+    if (res.status === 'fulfilled') {
+      logRows.push(res.value);
+      return;
+    }
+
+    const err: unknown = res.reason;
+    const statusCode =
+      typeof err === 'object' && err !== null && 'statusCode' in err
+        ? (err as { statusCode?: number }).statusCode
+        : undefined;
+    const failedCandidate = candidates[idx];
+    if ((statusCode === 404 || statusCode === 410) && failedCandidate) {
+      expiredSubscriptionIds.push(failedCandidate.subscription.id);
+    }
+  });
+
+  await Promise.all([
+    logRows.length > 0
+      ? supabase.from('notification_logs').insert(logRows)
+      : Promise.resolve(),
+    expiredSubscriptionIds.length > 0
+      ? supabase
           .from('push_subscriptions')
           .update({ is_active: false })
-          .eq('id', item.subscription.id);
-      }
-    }
-  }
+          .in('id', expiredSubscriptionIds)
+      : Promise.resolve(),
+  ]);
 
-  return { ok: true, sent: sentCount, candidates: candidates.length };
+  return { ok: true, sent: logRows.length, candidates: candidates.length };
 }

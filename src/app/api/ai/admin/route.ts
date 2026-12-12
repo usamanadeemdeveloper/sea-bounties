@@ -35,8 +35,9 @@ export const POST = withApiHandler(API_ROUTE_POLICIES.aiAdmin, async ({ body }) 
       schema: speciesAutofillSchema,
       invalidSchemaMessage: 'AI returned incomplete species data.',
       parseErrorMessage: 'Could not parse AI species response.',
+      preferredProvider: 'groq',
       temperature: 0.2,
-      maxTokens: 450,
+      maxTokens: 800,
     });
 
     if (!result.ok) {
@@ -67,7 +68,7 @@ export const POST = withApiHandler(API_ROUTE_POLICIES.aiAdmin, async ({ body }) 
     invalidSchemaMessage: 'AI returned an invalid action plan.',
     parseErrorMessage: 'Could not parse AI action plan.',
     temperature: 0.1,
-    maxTokens: 450,
+    maxTokens: 800,
   });
 
   if (!result.ok) {

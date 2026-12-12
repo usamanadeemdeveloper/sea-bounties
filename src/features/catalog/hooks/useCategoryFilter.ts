@@ -14,7 +14,11 @@ export function useCategoryFilter(batches: CatchBatchItem[], categories: Categor
   const countsByCategory = useMemo(() => {
     const map: Record<string, number> = { all: batches.length };
     for (const cat of categories) {
-      map[cat.slug] = batches.filter((b) => b.species.category === cat.slug).length;
+      map[cat.slug] = 0;
+    }
+    for (const batch of batches) {
+      const slug = batch.species.category;
+      map[slug] = (map[slug] ?? 0) + 1;
     }
     return map;
   }, [batches, categories]);

@@ -75,6 +75,7 @@ export const POST = withApiHandler(API_ROUTE_POLICIES.aiSupport, async ({ body }
   const streamRes = await streamAiCompletion({
     systemPrompt,
     messages,
+    preferredProvider: 'groq',
     temperature: 0.35,
     maxTokens: 450,
   });

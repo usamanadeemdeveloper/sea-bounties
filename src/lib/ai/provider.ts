@@ -4,7 +4,11 @@ import {
   buildReceiptVerificationPrompt,
 } from '@/lib/ai/prompts';
 import { EXTERNAL_API_ENDPOINTS } from '@/lib/api/endpoints';
-import { type ApiEndpointContract, httpClient } from '@/lib/api/httpClient';
+import {
+  type ApiEndpointContract,
+  HttpError,
+  httpClient,
+} from '@/lib/api/httpClient';
 
 export type AiProviderName = 'gemini' | 'groq';
 
@@ -19,6 +23,7 @@ export interface GenerateAiTextOptions {
   jsonMode?: boolean;
   temperature?: number;
   maxTokens?: number;
+  preferredProvider?: AiProviderName;
 }
 
 export type AiCompletionResult =
@@ -62,6 +67,7 @@ interface GeminiRequestBody {
     temperature: number;
     maxOutputTokens: number;
     responseMimeType?: string;
+    thinkingConfig?: { thinkingBudget: number };
   };
 }
 
@@ -97,6 +103,30 @@ type GroqTranscriptionEndpoint = ApiEndpointContract<
   GroqTranscriptionResponse
 >;
 
+function logAiProviderError(provider: AiProviderName, operation: string, err: unknown) {
+  if (err instanceof HttpError) {
+    console.error(`[AI:${provider}:${operation}] HTTP ${err.status}: ${err.message}`);
+    return;
+  }
+  console.error(`[AI:${provider}:${operation}]`, err);
+}
+
+function stripJsonCodeFences(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('```')) return trimmed;
+  return trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+}
+
+function getThinkingConfig(
+  model: string,
+  budget: number
+): { thinkingBudget: number } | undefined {
+  return model.includes('2.5') ? { thinkingBudget: budget } : undefined;
+}
+
 async function callGemini({
   systemPrompt,
   messages,
@@ -109,6 +139,8 @@ async function callGemini({
 
   const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
   const url = EXTERNAL_API_ENDPOINTS.gemini.generateContent(model, apiKey);
+  const thinkingConfig = jsonMode ? getThinkingConfig(model, 512) : undefined;
+  const outputTokenLimit = thinkingConfig ? Math.max(maxTokens, 2048) : maxTokens;
 
   try {
     const json = await httpClient.post<GeminiGenerateEndpoint>(
@@ -121,8 +153,9 @@ async function callGemini({
         })),
         generationConfig: {
           temperature,
-          maxOutputTokens: maxTokens,
+          maxOutputTokens: outputTokenLimit,
           ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
+          ...(thinkingConfig ? { thinkingConfig } : {}),
         },
       },
       { signal: AbortSignal.timeout(15000) }
@@ -130,7 +163,8 @@ async function callGemini({
 
     const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     return text || null;
-  } catch {
+  } catch (err) {
+    logAiProviderError('gemini', 'generate', err);
     return null;
   }
 }
@@ -168,7 +202,8 @@ async function callGroq({
 
     const text = json.choices?.[0]?.message?.content?.trim();
     return text || null;
-  } catch {
+  } catch (err) {
+    logAiProviderError('groq', 'generate', err);
     return null;
   }
 }
@@ -228,6 +263,7 @@ async function openGeminiStream({
 
   const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
   const url = EXTERNAL_API_ENDPOINTS.gemini.streamGenerateContent(model, apiKey);
+  const thinkingConfig = getThinkingConfig(model, 0);
 
   try {
     const body = await httpClient.postStream<GeminiStreamEndpoint>(
@@ -241,6 +277,7 @@ async function openGeminiStream({
         generationConfig: {
           temperature,
           maxOutputTokens: maxTokens,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
         },
       },
       { signal: AbortSignal.timeout(20000) }
@@ -250,7 +287,8 @@ async function openGeminiStream({
       const json = JSON.parse(payload) as GeminiResponseJson;
       return json.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
     });
-  } catch {
+  } catch (err) {
+    logAiProviderError('gemini', 'stream', err);
     return null;
   }
 }
@@ -291,14 +329,31 @@ async function openGroqStream({
       };
       return json.choices?.[0]?.delta?.content ?? '';
     });
-  } catch {
+  } catch (err) {
+    logAiProviderError('groq', 'stream', err);
     return null;
   }
 }
 
+const COMPLETION_PROVIDERS: Record<
+  AiProviderName,
+  (options: GenerateAiTextOptions) => Promise<string | null>
+> = {
+  gemini: callGemini,
+  groq: callGroq,
+};
+
+const STREAM_PROVIDERS: Record<
+  AiProviderName,
+  (options: GenerateAiTextOptions) => Promise<ReadableStream<Uint8Array> | null>
+> = {
+  gemini: openGeminiStream,
+  groq: openGroqStream,
+};
+
 /**
- * Generates an AI response using Google Gemini (primary free tier)
- * with automatic failover to Groq on rate limit, outage, or missing Gemini key.
+ * Generates an AI response using the preferred provider (Gemini by default,
+ * or Groq when specified) with automatic failover to the secondary provider.
  */
 export async function generateAiCompletion(
   options: GenerateAiTextOptions
@@ -314,14 +369,14 @@ export async function generateAiCompletion(
     };
   }
 
-  const geminiText = await callGemini(options);
-  if (geminiText) {
-    return { ok: true, provider: 'gemini', text: geminiText };
-  }
+  const order: AiProviderName[] =
+    options.preferredProvider === 'groq' ? ['groq', 'gemini'] : ['gemini', 'groq'];
 
-  const groqText = await callGroq(options);
-  if (groqText) {
-    return { ok: true, provider: 'groq', text: groqText };
+  for (const provider of order) {
+    const text = await COMPLETION_PROVIDERS[provider](options);
+    if (text) {
+      return { ok: true, provider, text };
+    }
   }
 
   return {
@@ -362,7 +417,7 @@ export async function generateValidatedAiJson<T>(
   }
 
   try {
-    const parsedJson = JSON.parse(aiRes.text);
+    const parsedJson = JSON.parse(stripJsonCodeFences(aiRes.text));
     const validated = schema.safeParse(parsedJson);
     if (!validated.success) {
       return {
@@ -384,7 +439,8 @@ export async function generateValidatedAiJson<T>(
 }
 
 /**
- * Streams AI tokens in real time (Gemini SSE primary, Groq SSE fallback).
+ * Streams AI tokens in real time using the preferred provider (Gemini by default,
+ * or Groq when specified) with automatic failover to the secondary provider.
  */
 export async function streamAiCompletion(
   options: GenerateAiTextOptions
@@ -400,14 +456,14 @@ export async function streamAiCompletion(
     };
   }
 
-  const geminiStream = await openGeminiStream(options);
-  if (geminiStream) {
-    return { ok: true, provider: 'gemini', stream: geminiStream };
-  }
+  const order: AiProviderName[] =
+    options.preferredProvider === 'groq' ? ['groq', 'gemini'] : ['gemini', 'groq'];
 
-  const groqStream = await openGroqStream(options);
-  if (groqStream) {
-    return { ok: true, provider: 'groq', stream: groqStream };
+  for (const provider of order) {
+    const stream = await STREAM_PROVIDERS[provider](options);
+    if (stream) {
+      return { ok: true, provider, stream };
+    }
   }
 
   return {
@@ -446,6 +502,7 @@ async function transcribeWithGemini({
   const url = EXTERNAL_API_ENDPOINTS.gemini.generateContent(model, apiKey);
   const base64Audio = Buffer.from(audioBuffer).toString('base64');
   const cleanMime = mimeType.split(';')[0] || 'audio/webm';
+  const thinkingConfig = getThinkingConfig(model, 0);
 
   try {
     const json = await httpClient.post<GeminiGenerateEndpoint>(
@@ -463,14 +520,16 @@ async function transcribeWithGemini({
         ],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 250,
+          maxOutputTokens: 350,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
         },
       },
       { signal: AbortSignal.timeout(20000) }
     );
 
     return json.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
-  } catch {
+  } catch (err) {
+    logAiProviderError('gemini', 'transcribe', err);
     return null;
   }
 }
@@ -506,11 +565,12 @@ async function transcribeWithGroq({
       systemPrompt: VOICE_SYSTEM_PROMPT,
       messages: [{ role: 'user', content: `Raw speech transcript: ${rawText}` }],
       temperature: 0.1,
-      maxTokens: 250,
+      maxTokens: 350,
     });
 
     return cleaned || rawText;
-  } catch {
+  } catch (err) {
+    logAiProviderError('groq', 'transcribe', err);
     return null;
   }
 }
@@ -575,6 +635,7 @@ export async function verifyPaymentReceiptImage(options: {
   const url = EXTERNAL_API_ENDPOINTS.gemini.generateContent(model, apiKey);
   const base64Image = Buffer.from(options.imageBuffer).toString('base64');
   const cleanMime = options.mimeType.split(';')[0] || 'image/jpeg';
+  const thinkingConfig = getThinkingConfig(model, 512);
 
   const systemPrompt = buildReceiptVerificationPrompt(options.expectedAmountPkr);
 
@@ -596,8 +657,9 @@ export async function verifyPaymentReceiptImage(options: {
         ],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 300,
+          maxOutputTokens: thinkingConfig ? 2048 : 600,
           responseMimeType: 'application/json',
+          ...(thinkingConfig ? { thinkingConfig } : {}),
         },
       },
       { signal: AbortSignal.timeout(20000) }
@@ -606,7 +668,7 @@ export async function verifyPaymentReceiptImage(options: {
     const raw = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
     if (!raw) return null;
 
-    const parsed = JSON.parse(raw) as Partial<ReceiptVerificationResult>;
+    const parsed = JSON.parse(stripJsonCodeFences(raw)) as Partial<ReceiptVerificationResult>;
     return {
       isReceipt: Boolean(parsed.isReceipt),
       detectedAmountPkr:
@@ -618,7 +680,8 @@ export async function verifyPaymentReceiptImage(options: {
           ? parsed.summary.trim().slice(0, 180)
           : 'Receipt uploaded for review.',
     };
-  } catch {
+  } catch (err) {
+    logAiProviderError('gemini', 'receipt_vision', err);
     return null;
   }
 }
