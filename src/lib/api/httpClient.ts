@@ -76,13 +76,36 @@ async function parseErrorResponse(res: Response): Promise<HttpError> {
 
   try {
     const json = (await res.json()) as {
-      message?: string;
-      error?: string;
-      code?: string;
+      message?: unknown;
+      error?: unknown;
+      code?: unknown;
     };
-    if (json.message) message = json.message;
-    else if (json.error) message = json.error;
-    if (json.code) code = json.code;
+
+    if (typeof json.message === 'string' && json.message.trim()) {
+      message = json.message;
+    } else if (typeof json.error === 'string' && json.error.trim()) {
+      message = json.error;
+    } else if (
+      typeof json.error === 'object' &&
+      json.error !== null &&
+      'message' in json.error &&
+      typeof (json.error as { message?: unknown }).message === 'string'
+    ) {
+      message = (json.error as { message: string }).message;
+    }
+
+    if (typeof json.code === 'string') {
+      code = json.code;
+    } else if (
+      typeof json.error === 'object' &&
+      json.error !== null &&
+      'code' in json.error
+    ) {
+      const errCode = (json.error as { code?: unknown }).code;
+      if (typeof errCode === 'string' || typeof errCode === 'number') {
+        code = String(errCode);
+      }
+    }
   } catch {
     // Response was not JSON
   }
