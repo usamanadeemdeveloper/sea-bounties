@@ -2,11 +2,24 @@
 
 import { toSlug } from '@/lib/formatters/slug';
 import {
+  extractManualTranslations,
+  translateCatalogEntry,
+} from '@/lib/i18n/translateCatalogEntry';
+import type { LocaleTranslationsMap } from '@/features/catalog/types/catalog.types';
+import {
   createSpeciesSchema,
   updateSpeciesSchema,
   type AdminActionState,
 } from '../schemas/admin.schema';
 import { runAdminMutation } from '../lib/runAdminMutation';
+
+const SPECIES_TRANSLATED_FIELDS = [
+  'name',
+  'localName',
+  'originWaters',
+  'tasteProfile',
+  'description',
+] as const;
 
 interface SpeciesFields {
   name: string;
@@ -17,6 +30,7 @@ interface SpeciesFields {
   description: string;
   imageUrl: string;
   cutOptionIds: string[];
+  manualTranslations: LocaleTranslationsMap;
 }
 
 function extractSpeciesFields(formData: FormData): SpeciesFields {
@@ -29,10 +43,11 @@ function extractSpeciesFields(formData: FormData): SpeciesFields {
     description: String(formData.get('description') ?? ''),
     imageUrl: String(formData.get('imageUrl') ?? '/images/catch-placeholder.svg'),
     cutOptionIds: formData.getAll('cutOptionIds').map(String).filter(Boolean),
+    manualTranslations: extractManualTranslations(formData, SPECIES_TRANSLATED_FIELDS),
   };
 }
 
-function toSpeciesPayload(data: SpeciesFields) {
+function toSpeciesPayload(data: Omit<SpeciesFields, 'manualTranslations'>) {
   return {
     name: data.name,
     local_name: data.localName,
@@ -48,6 +63,8 @@ export async function createSpeciesAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, SPECIES_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const fields = extractSpeciesFields(formData);
@@ -66,6 +83,18 @@ export async function createSpeciesAction(
     demoMessage: (data) =>
       `Demo mode: "${data.name}" validated. Connect Supabase to persist new species.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'fish species',
+        fields: {
+          name: data.name,
+          localName: data.localName,
+          originWaters: data.originWaters,
+          tasteProfile: data.tasteProfile,
+          description: data.description,
+        },
+        manualTranslations,
+      });
+
       const { data: inserted, error } = await supabase
         .from('species')
         .insert({
@@ -73,6 +102,7 @@ export async function createSpeciesAction(
           slug: data.slug,
           category: data.categoryId,
           is_featured: true,
+          translations,
         })
         .select('id')
         .single();
@@ -87,7 +117,7 @@ export async function createSpeciesAction(
       }));
       await supabase.from('species_cuts').insert(cutRows);
 
-      return { message: `Species "${data.name}" created.` };
+      return { message: `Species "${data.name}" created with Urdu & Roman translations.` };
     },
   });
 }
@@ -96,6 +126,8 @@ export async function updateSpeciesAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, SPECIES_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const parsed = updateSpeciesSchema.safeParse({
@@ -111,9 +143,24 @@ export async function updateSpeciesAction(
     },
     demoMessage: (data) => `Demo mode: "${data.name}" update validated.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'fish species',
+        fields: {
+          name: data.name,
+          localName: data.localName,
+          originWaters: data.originWaters,
+          tasteProfile: data.tasteProfile,
+          description: data.description,
+        },
+        manualTranslations,
+      });
+
       const { error } = await supabase
         .from('species')
-        .update(toSpeciesPayload(data))
+        .update({
+          ...toSpeciesPayload(data),
+          translations,
+        })
         .eq('id', data.speciesId);
 
       if (error) {

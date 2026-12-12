@@ -13,7 +13,7 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { PaymentMethodOption } from '@/features/catalog/types/catalog.types';
 import type { PaymentStatus } from '@/features/orders/types/order.types';
-import { formatPkr } from '@/lib/formatters/currency';
+import { formatPkrLocalized, localizePaymentMethod } from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -37,7 +37,8 @@ export function PaymentInstructionsCard({
   initialProofUrl,
   initialAiNote,
 }: PaymentInstructionsCardProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const localizedMethod = localizePaymentMethod(paymentMethod, locale);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [status, setStatus] = useState<PaymentStatus>(initialStatus);
   const [proofUrl, setProofUrl] = useState<string | null>(initialProofUrl);
@@ -120,7 +121,7 @@ export function PaymentInstructionsCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-ocean-700">
-            {paymentMethod.label}
+            {localizedMethod.label}
           </p>
           <p className="text-sm font-extrabold text-ocean-950">
             {t.orderConfirmation.transferHeading}
@@ -129,8 +130,8 @@ export function PaymentInstructionsCard({
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
 
-      {paymentMethod.instructions && (
-        <p className="mt-2 text-xs text-ocean-900/75">{paymentMethod.instructions}</p>
+      {localizedMethod.instructions && (
+        <p className="mt-2 text-xs text-ocean-900/75">{localizedMethod.instructions}</p>
       )}
 
       <div className="mt-3 space-y-2 rounded-xl border border-sand-200 bg-white p-3.5 text-xs">
@@ -138,7 +139,9 @@ export function PaymentInstructionsCard({
           <div className="flex items-center justify-between gap-2">
             <span className="text-ocean-900/65">{t.orderConfirmation.exactAmount}</span>
             <div className="flex items-center gap-2">
-              <span className="font-extrabold text-ocean-950">{formatPkr(totalPkr)}</span>
+              <span className="font-extrabold text-ocean-950">
+                {formatPkrLocalized(totalPkr, locale)}
+              </span>
               <button
                 type="button"
                 onClick={() => copyValue(String(totalPkr), 'amount', t.orderConfirmation.exactAmount)}

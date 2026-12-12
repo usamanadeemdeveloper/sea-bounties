@@ -3,8 +3,12 @@
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import type { CartItem } from '../types/cart.types';
 import { calculateCatchLinePricePkr } from '@/features/catalog/services/pricing.service';
-import { formatPkr } from '@/lib/formatters/currency';
-import { formatWeight } from '@/lib/formatters/weight';
+import {
+  formatPkrLocalized,
+  formatWeightLocalized,
+  localizeSpeciesName,
+} from '@/lib/i18n/catalogContent';
+import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Button } from '@/components/ui/Button';
 
 interface CartItemRowProps {
@@ -14,6 +18,8 @@ interface CartItemRowProps {
 }
 
 export function CartItemRow({ item, onUpdateWeight, onRemove }: CartItemRowProps) {
+  const { locale } = useLocale();
+  const displayName = localizeSpeciesName(item.speciesSlug, item.speciesName, locale);
   const lineTotal = calculateCatchLinePricePkr(
     item.pricePerKgPkr,
     item.cutFeePerKgPkr,
@@ -23,7 +29,7 @@ export function CartItemRow({ item, onUpdateWeight, onRemove }: CartItemRowProps
   return (
     <div className="flex items-start justify-between gap-3 rounded-2xl border border-sand-200 bg-sand-50/70 p-3.5">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold text-ocean-950">{item.speciesName}</p>
+        <p className="truncate text-sm font-bold text-ocean-950">{displayName}</p>
         <p className="mt-0.5 text-xs text-ocean-900/70">{item.cutLabel}</p>
         <div className="mt-2.5 flex items-center gap-2">
           <Button
@@ -38,7 +44,7 @@ export function CartItemRow({ item, onUpdateWeight, onRemove }: CartItemRowProps
             <Minus className="h-3 w-3" />
           </Button>
           <span className="min-w-[3.5rem] text-center text-xs font-bold text-ocean-950">
-            {formatWeight(item.weightGrams)}
+            {formatWeightLocalized(item.weightGrams, locale)}
           </span>
           <Button
             type="button"
@@ -60,13 +66,15 @@ export function CartItemRow({ item, onUpdateWeight, onRemove }: CartItemRowProps
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={`Remove ${item.speciesName}`}
+          aria-label={`Remove ${displayName}`}
           onClick={() => onRemove(item.batchId, item.cutOptionId)}
           className="text-ocean-900/45 hover:text-coral-600"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
-        <p className="text-sm font-extrabold text-ocean-950">{formatPkr(lineTotal)}</p>
+        <p className="text-sm font-extrabold text-ocean-950">
+          {formatPkrLocalized(lineTotal, locale)}
+        </p>
       </div>
     </div>
   );

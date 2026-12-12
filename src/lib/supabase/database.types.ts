@@ -9,6 +9,7 @@ export interface Database {
           description: string;
           sort_order: number;
           is_active: boolean;
+          translations: Record<string, Record<string, string>>;
           created_at: string;
         };
         Insert: {
@@ -18,6 +19,7 @@ export interface Database {
           description?: string;
           sort_order?: number;
           is_active?: boolean;
+          translations?: Record<string, Record<string, string>>;
           created_at?: string;
         };
         Update: {
@@ -26,6 +28,7 @@ export interface Database {
           description?: string;
           sort_order?: number;
           is_active?: boolean;
+          translations?: Record<string, Record<string, string>>;
         };
         Relationships: [];
       };
@@ -42,6 +45,7 @@ export interface Database {
           taste_profile: string;
           image_url: string;
           is_featured: boolean;
+          translations: Record<string, Record<string, string>>;
           created_at: string;
         };
         Insert: {
@@ -56,6 +60,7 @@ export interface Database {
           taste_profile: string;
           image_url: string;
           is_featured?: boolean;
+          translations?: Record<string, Record<string, string>>;
           created_at?: string;
         };
         Update: {
@@ -69,6 +74,7 @@ export interface Database {
           taste_profile?: string;
           image_url?: string;
           is_featured?: boolean;
+          translations?: Record<string, Record<string, string>>;
         };
         Relationships: [];
       };
@@ -80,6 +86,7 @@ export interface Database {
           description: string;
           fee_per_kg_pkr: number;
           sort_order: number;
+          translations: Record<string, Record<string, string>>;
         };
         Insert: {
           id?: string;
@@ -88,6 +95,7 @@ export interface Database {
           description: string;
           fee_per_kg_pkr?: number;
           sort_order?: number;
+          translations?: Record<string, Record<string, string>>;
         };
         Update: {
           slug?: string;
@@ -95,6 +103,7 @@ export interface Database {
           description?: string;
           fee_per_kg_pkr?: number;
           sort_order?: number;
+          translations?: Record<string, Record<string, string>>;
         };
         Relationships: [];
       };
@@ -156,6 +165,7 @@ export interface Database {
           free_above_pkr: number | null;
           estimated_window: string;
           is_active: boolean;
+          translations: Record<string, Record<string, string>>;
         };
         Insert: {
           id?: string;
@@ -165,6 +175,7 @@ export interface Database {
           free_above_pkr?: number | null;
           estimated_window: string;
           is_active?: boolean;
+          translations?: Record<string, Record<string, string>>;
         };
         Update: {
           name?: string;
@@ -172,6 +183,7 @@ export interface Database {
           free_above_pkr?: number | null;
           estimated_window?: string;
           is_active?: boolean;
+          translations?: Record<string, Record<string, string>>;
         };
         Relationships: [];
       };
@@ -182,6 +194,7 @@ export interface Database {
           label: string;
           sort_order: number;
           is_active: boolean;
+          translations: Record<string, Record<string, string>>;
         };
         Insert: {
           id?: string;
@@ -189,11 +202,13 @@ export interface Database {
           label: string;
           sort_order?: number;
           is_active?: boolean;
+          translations?: Record<string, Record<string, string>>;
         };
         Update: {
           label?: string;
           sort_order?: number;
           is_active?: boolean;
+          translations?: Record<string, Record<string, string>>;
         };
         Relationships: [];
       };
@@ -232,6 +247,7 @@ export interface Database {
           instructions: string | null;
           sort_order: number;
           is_active: boolean;
+          translations: Record<string, Record<string, string>>;
           created_at: string;
         };
         Insert: {
@@ -245,6 +261,7 @@ export interface Database {
           instructions?: string | null;
           sort_order?: number;
           is_active?: boolean;
+          translations?: Record<string, Record<string, string>>;
           created_at?: string;
         };
         Update: {
@@ -256,6 +273,7 @@ export interface Database {
           instructions?: string | null;
           sort_order?: number;
           is_active?: boolean;
+          translations?: Record<string, Record<string, string>>;
         };
         Relationships: [];
       };

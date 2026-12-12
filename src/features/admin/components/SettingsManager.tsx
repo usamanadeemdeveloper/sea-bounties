@@ -2,6 +2,7 @@
 
 import { Clock, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { TranslationOverrideFields } from './TranslationOverrideFields';
 import type { DeliverySlotOption, StoreSettings } from '@/features/catalog/types/catalog.types';
 import { useCreateSlotForm } from '../hooks/useCreateSlotForm';
 import { useStoreSettingsForm } from '../hooks/useStoreSettingsForm';
@@ -264,6 +265,11 @@ export function SettingsManager({ slots, settings }: SettingsManagerProps) {
                 <Switch name="isActive" defaultChecked={editingSlot.isActive ?? true} />
               </div>
             )}
+
+            <TranslationOverrideFields
+              fields={[{ key: 'label', label: 'Slot Label' }]}
+              translations={editingSlot?.translations}
+            />
 
             <DialogFooter className="-mx-5 -mb-5 mt-2 rounded-b-2xl border-t border-sand-200 bg-sand-50/80 px-5 py-3.5">
               <Button

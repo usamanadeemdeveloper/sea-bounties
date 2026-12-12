@@ -33,7 +33,7 @@ export function LocaleProvider({
       if (next === locale) return;
       setLocaleState(next);
       document.cookie = `${LOCALE_COOKIE_NAME}=${next}; path=/; max-age=31536000; SameSite=Lax`;
-      document.documentElement.lang = next;
+      document.documentElement.lang = next === 'roman' ? 'en' : next;
       document.documentElement.dir = next === 'ur' ? 'rtl' : 'ltr';
       router.refresh();
     },

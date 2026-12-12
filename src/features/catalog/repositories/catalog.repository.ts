@@ -5,6 +5,7 @@ import type {
   CategoryInfo,
   DeliverySlotOption,
   DeliveryZone,
+  LocaleTranslationsMap,
   PaymentMethodOption,
   StoreSettings,
 } from '../types/catalog.types';
@@ -59,7 +60,7 @@ async function fetchActiveCategoriesUncached(): Promise<CategoryInfo[]> {
 
   const { data, error } = await supabase
     .from('categories')
-    .select('id, slug, name, description, sort_order, is_active')
+    .select('id, slug, name, description, sort_order, is_active, translations')
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
     .limit(30);
@@ -73,6 +74,7 @@ async function fetchActiveCategoriesUncached(): Promise<CategoryInfo[]> {
     description: c.description,
     sortOrder: c.sort_order,
     isActive: c.is_active,
+    translations: (c.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }
 
@@ -88,7 +90,7 @@ async function fetchActiveDeliveryZonesUncached(): Promise<DeliveryZone[]> {
 
   const { data, error } = await supabase
     .from('delivery_zones')
-    .select('id, slug, name, fee_pkr, free_above_pkr, estimated_window')
+    .select('id, slug, name, fee_pkr, free_above_pkr, estimated_window, translations')
     .eq('is_active', true)
     .order('fee_pkr', { ascending: true })
     .limit(20);
@@ -102,6 +104,7 @@ async function fetchActiveDeliveryZonesUncached(): Promise<DeliveryZone[]> {
     feePkr: z.fee_pkr,
     freeAbovePkr: z.free_above_pkr,
     estimatedWindow: z.estimated_window,
+    translations: (z.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }
 
@@ -117,7 +120,7 @@ async function fetchActiveDeliverySlotsUncached(): Promise<DeliverySlotOption[]>
 
   const { data, error } = await supabase
     .from('delivery_slots')
-    .select('id, slug, label, sort_order')
+    .select('id, slug, label, sort_order, translations')
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
     .limit(20);
@@ -129,6 +132,7 @@ async function fetchActiveDeliverySlotsUncached(): Promise<DeliverySlotOption[]>
     slug: s.slug,
     label: s.label,
     sortOrder: s.sort_order,
+    translations: (s.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }
 
@@ -170,7 +174,7 @@ async function fetchActivePaymentMethodsUncached(): Promise<PaymentMethodOption[
   const { data, error } = await supabase
     .from('payment_methods')
     .select(
-      'id, slug, label, description, requires_proof, account_title, account_number, instructions, sort_order'
+      'id, slug, label, description, requires_proof, account_title, account_number, instructions, sort_order, translations'
     )
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
@@ -188,6 +192,7 @@ async function fetchActivePaymentMethodsUncached(): Promise<PaymentMethodOption[
     accountNumber: pm.account_number,
     instructions: pm.instructions,
     sortOrder: pm.sort_order,
+    translations: (pm.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }
 

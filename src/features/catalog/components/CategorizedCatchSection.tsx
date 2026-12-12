@@ -2,6 +2,7 @@
 
 import type { CatchBatchItem, CategoryInfo } from '../types/catalog.types';
 import { useCategoryFilter } from '../hooks/useCategoryFilter';
+import { localizeCategory } from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Button } from '@/components/ui/Button';
 import {
@@ -22,16 +23,19 @@ export function CategorizedCatchSection({
   batches,
   categories,
 }: CategorizedCatchSectionProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const { selectedSlug, setSelectedSlug, filteredBatches, countsByCategory } =
     useCategoryFilter(batches, categories);
 
   const filterItems = [
     { value: 'all', label: `${t.catalog.allCatch} (${countsByCategory.all ?? 0})` },
-    ...categories.map((cat) => ({
-      value: cat.slug,
-      label: `${cat.name} (${countsByCategory[cat.slug] ?? 0})`,
-    })),
+    ...categories.map((rawCat) => {
+      const cat = localizeCategory(rawCat, locale);
+      return {
+        value: cat.slug,
+        label: `${cat.name} (${countsByCategory[cat.slug] ?? 0})`,
+      };
+    }),
   ];
 
   return (

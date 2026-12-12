@@ -5,6 +5,7 @@ import type {
   CutOption,
   DeliverySlotOption,
   DeliveryZone,
+  LocaleTranslationsMap,
   PaymentMethodOption,
   SpeciesInfo,
 } from '../types/catalog.types';
@@ -47,7 +48,7 @@ export async function getAdminCategories(): Promise<CategoryInfo[]> {
 
   const { data, error } = await supabase
     .from('categories')
-    .select('id, slug, name, description, sort_order, is_active')
+    .select('id, slug, name, description, sort_order, is_active, translations')
     .order('sort_order', { ascending: true })
     .limit(50);
 
@@ -60,6 +61,7 @@ export async function getAdminCategories(): Promise<CategoryInfo[]> {
     description: c.description,
     sortOrder: c.sort_order,
     isActive: c.is_active,
+    translations: (c.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }
 
@@ -75,7 +77,7 @@ export async function getAllSpecies(): Promise<SpeciesInfo[]> {
   const { data, error } = await supabase
     .from('species')
     .select(
-      'id, slug, name, local_name, category, category_id, origin_waters, description, taste_profile, image_url, is_featured, categories:category_id (slug, name), species_cuts (cut_option_id)'
+      'id, slug, name, local_name, category, category_id, origin_waters, description, taste_profile, image_url, is_featured, translations, categories:category_id (slug, name), species_cuts (cut_option_id)'
     )
     .order('name', { ascending: true })
     .limit(100);
@@ -99,6 +101,7 @@ export async function getAllSpecies(): Promise<SpeciesInfo[]> {
     taste_profile: string;
     image_url: string;
     is_featured: boolean;
+    translations?: LocaleTranslationsMap | null;
     categories?: { slug: string; name: string } | null;
     species_cuts?: { cut_option_id: string }[];
   }[]).map((s) => ({
@@ -115,6 +118,7 @@ export async function getAllSpecies(): Promise<SpeciesInfo[]> {
     imageUrl: s.image_url,
     isFeatured: s.is_featured,
     allowedCutIds: (s.species_cuts ?? []).map((sc) => sc.cut_option_id),
+    translations: s.translations ?? undefined,
   }));
 }
 
@@ -126,7 +130,7 @@ export async function getAllCutOptions(): Promise<CutOption[]> {
 
   const { data, error } = await supabase
     .from('cut_options')
-    .select('id, slug, label, description, fee_per_kg_pkr, sort_order')
+    .select('id, slug, label, description, fee_per_kg_pkr, sort_order, translations')
     .order('sort_order', { ascending: true })
     .limit(20);
 
@@ -141,6 +145,7 @@ export async function getAllCutOptions(): Promise<CutOption[]> {
     description: c.description,
     feePerKgPkr: c.fee_per_kg_pkr,
     sortOrder: c.sort_order,
+    translations: (c.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }
 
@@ -152,7 +157,7 @@ export async function getAdminDeliveryZones(): Promise<DeliveryZone[]> {
 
   const { data, error } = await supabase
     .from('delivery_zones')
-    .select('id, slug, name, fee_pkr, free_above_pkr, estimated_window, is_active')
+    .select('id, slug, name, fee_pkr, free_above_pkr, estimated_window, is_active, translations')
     .order('fee_pkr', { ascending: true })
     .limit(30);
 
@@ -168,6 +173,7 @@ export async function getAdminDeliveryZones(): Promise<DeliveryZone[]> {
     freeAbovePkr: z.free_above_pkr,
     estimatedWindow: z.estimated_window,
     isActive: z.is_active,
+    translations: (z.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }
 
@@ -179,7 +185,7 @@ export async function getAdminDeliverySlots(): Promise<DeliverySlotOption[]> {
 
   const { data, error } = await supabase
     .from('delivery_slots')
-    .select('id, slug, label, sort_order, is_active')
+    .select('id, slug, label, sort_order, is_active, translations')
     .order('sort_order', { ascending: true })
     .limit(30);
 
@@ -193,6 +199,7 @@ export async function getAdminDeliverySlots(): Promise<DeliverySlotOption[]> {
     label: s.label,
     sortOrder: s.sort_order,
     isActive: s.is_active,
+    translations: (s.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }
 
@@ -205,7 +212,7 @@ export async function getAdminPaymentMethods(): Promise<PaymentMethodOption[]> {
   const { data, error } = await supabase
     .from('payment_methods')
     .select(
-      'id, slug, label, description, requires_proof, account_title, account_number, instructions, sort_order, is_active'
+      'id, slug, label, description, requires_proof, account_title, account_number, instructions, sort_order, is_active, translations'
     )
     .order('sort_order', { ascending: true })
     .limit(30);
@@ -225,5 +232,6 @@ export async function getAdminPaymentMethods(): Promise<PaymentMethodOption[]> {
     instructions: pm.instructions,
     sortOrder: pm.sort_order,
     isActive: pm.is_active,
+    translations: (pm.translations as LocaleTranslationsMap | null) ?? undefined,
   }));
 }

@@ -36,7 +36,18 @@
 
   html[lang='ur'] body {
     font-family: var(--font-urdu), var(--font-sans), system-ui, sans-serif;
-    line-height: 2;
+    line-height: 1.7;
+    letter-spacing: 0 !important;
+  }
+
+  html[lang='ur'] h1,
+  html[lang='ur'] h2,
+  html[lang='ur'] h3,
+  html[lang='ur'] h4,
+  html[lang='ur'] button,
+  html[lang='ur'] span,
+  html[lang='ur'] p {
+    letter-spacing: 0 !important;
   }
 
   * {

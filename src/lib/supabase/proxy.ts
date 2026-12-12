@@ -11,6 +11,14 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
+  // Handle Supabase Dashboard password recovery links that land on Site URL (/?code=...)
+  if (request.nextUrl.pathname === '/' && request.nextUrl.searchParams.has('code')) {
+    const callbackUrl = new URL('/auth/callback', request.url);
+    callbackUrl.searchParams.set('code', request.nextUrl.searchParams.get('code') ?? '');
+    callbackUrl.searchParams.set('next', '/admin/reset-password');
+    return NextResponse.redirect(callbackUrl);
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
@@ -39,7 +47,9 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const isProtectedAdminRoute =
     request.nextUrl.pathname.startsWith('/admin') &&
-    !request.nextUrl.pathname.startsWith('/admin/login');
+    !request.nextUrl.pathname.startsWith('/admin/login') &&
+    !request.nextUrl.pathname.startsWith('/admin/forgot-password') &&
+    !request.nextUrl.pathname.startsWith('/admin/reset-password');
 
   if (isProtectedAdminRoute && !data?.claims) {
     const loginUrl = new URL('/admin/login', request.url);

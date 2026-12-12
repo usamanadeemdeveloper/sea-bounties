@@ -2,11 +2,17 @@
 
 import { toSlug } from '@/lib/formatters/slug';
 import {
+  extractManualTranslations,
+  translateCatalogEntry,
+} from '@/lib/i18n/translateCatalogEntry';
+import {
   createZoneSchema,
   updateZoneSchema,
   type AdminActionState,
 } from '../schemas/admin.schema';
 import { runAdminMutation } from '../lib/runAdminMutation';
+
+const ZONE_TRANSLATED_FIELDS = ['name', 'estimatedWindow'] as const;
 
 function extractZoneFields(formData: FormData) {
   const rawFreeAbove = String(formData.get('freeAbovePkr') ?? '').trim();
@@ -22,6 +28,8 @@ export async function createZoneAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, ZONE_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const fields = extractZoneFields(formData);
@@ -37,6 +45,15 @@ export async function createZoneAction(
     demoMessage: (data) =>
       `Demo mode: "${data.name}" validated. Connect Supabase to persist zones.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'Karachi delivery zone',
+        fields: {
+          name: data.name,
+          estimatedWindow: data.estimatedWindow,
+        },
+        manualTranslations,
+      });
+
       const { error } = await supabase.from('delivery_zones').insert({
         name: data.name,
         slug: data.slug,
@@ -44,6 +61,7 @@ export async function createZoneAction(
         free_above_pkr: data.freeAbovePkr,
         estimated_window: data.estimatedWindow,
         is_active: true,
+        translations,
       });
 
       return error
@@ -57,6 +75,8 @@ export async function updateZoneAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, ZONE_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const parsed = updateZoneSchema.safeParse({
@@ -70,6 +90,15 @@ export async function updateZoneAction(
     },
     demoMessage: (data) => `Demo mode: "${data.name}" update validated.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'Karachi delivery zone',
+        fields: {
+          name: data.name,
+          estimatedWindow: data.estimatedWindow,
+        },
+        manualTranslations,
+      });
+
       const { error } = await supabase
         .from('delivery_zones')
         .update({
@@ -78,6 +107,7 @@ export async function updateZoneAction(
           free_above_pkr: data.freeAbovePkr,
           estimated_window: data.estimatedWindow,
           is_active: data.isActive,
+          translations,
         })
         .eq('id', data.zoneId);
 

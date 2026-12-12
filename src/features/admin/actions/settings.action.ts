@@ -2,6 +2,10 @@
 
 import { toSlug } from '@/lib/formatters/slug';
 import {
+  extractManualTranslations,
+  translateCatalogEntry,
+} from '@/lib/i18n/translateCatalogEntry';
+import {
   createDeliverySlotSchema,
   updateDeliverySlotSchema,
   updateStoreSettingsSchema,
@@ -9,10 +13,14 @@ import {
 } from '../schemas/admin.schema';
 import { runAdminMutation } from '../lib/runAdminMutation';
 
+const SLOT_TRANSLATED_FIELDS = ['label'] as const;
+
 export async function createDeliverySlotAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, SLOT_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const label = String(formData.get('label') ?? '');
@@ -28,11 +36,18 @@ export async function createDeliverySlotAction(
     },
     demoMessage: (data) => `Demo mode: slot "${data.label}" validated.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'delivery time slot',
+        fields: { label: data.label },
+        manualTranslations,
+      });
+
       const { error } = await supabase.from('delivery_slots').insert({
         label: data.label,
         slug: data.slug,
         sort_order: data.sortOrder,
         is_active: true,
+        translations,
       });
 
       return error
@@ -46,6 +61,8 @@ export async function updateDeliverySlotAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, SLOT_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const parsed = updateDeliverySlotSchema.safeParse({
@@ -59,11 +76,18 @@ export async function updateDeliverySlotAction(
     },
     demoMessage: (data) => `Demo mode: slot "${data.label}" update validated.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'delivery time slot',
+        fields: { label: data.label },
+        manualTranslations,
+      });
+
       const { error } = await supabase
         .from('delivery_slots')
         .update({
           label: data.label,
           is_active: data.isActive,
+          translations,
         })
         .eq('id', data.slotId);
 

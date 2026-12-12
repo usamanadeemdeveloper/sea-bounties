@@ -1,4 +1,4 @@
-import type { CatchBatchItem } from '../types/catalog.types';
+import type { CatchBatchItem, LocaleTranslationsMap } from '../types/catalog.types';
 import { FALLBACK_CUTS } from './catalog.fallbacks';
 
 export const BATCH_SELECT = `
@@ -22,6 +22,7 @@ export const BATCH_SELECT = `
     taste_profile,
     image_url,
     is_featured,
+    translations,
     categories:category_id (
       slug,
       name
@@ -33,7 +34,8 @@ export const BATCH_SELECT = `
         label,
         description,
         fee_per_kg_pkr,
-        sort_order
+        sort_order,
+        translations
       )
     )
   )
@@ -60,6 +62,7 @@ export interface RawBatchRow {
     taste_profile: string;
     image_url: string;
     is_featured: boolean;
+    translations?: LocaleTranslationsMap | null;
     categories?: {
       slug: string;
       name: string;
@@ -72,6 +75,7 @@ export interface RawBatchRow {
         description: string;
         fee_per_kg_pkr: number;
         sort_order: number;
+        translations?: LocaleTranslationsMap | null;
       } | null;
     }[];
   } | null;
@@ -90,6 +94,7 @@ export function mapBatchRow(row: RawBatchRow): CatchBatchItem | null {
       label: c.label,
       description: c.description,
       feePerKgPkr: c.fee_per_kg_pkr,
+      translations: c.translations ?? undefined,
     }));
 
   return {
@@ -114,6 +119,7 @@ export function mapBatchRow(row: RawBatchRow): CatchBatchItem | null {
       tasteProfile: row.species.taste_profile,
       imageUrl: row.species.image_url,
       isFeatured: row.species.is_featured,
+      translations: row.species.translations ?? undefined,
     },
     allowedCuts: cuts.length > 0 ? cuts : [FALLBACK_CUTS.whole!],
   };

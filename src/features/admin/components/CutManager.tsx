@@ -29,6 +29,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AdminFilterBar } from './AdminFilterBar';
+import { TranslationOverrideFields } from './TranslationOverrideFields';
 
 interface CutManagerProps {
   cutOptions: CutOption[];
@@ -243,6 +244,14 @@ export function CutManager({ cutOptions }: CutManagerProps) {
                 className="h-10 rounded-xl border-sand-200 bg-white text-sm text-ocean-950"
               />
             </div>
+
+            <TranslationOverrideFields
+              fields={[
+                { key: 'label', label: 'Label' },
+                { key: 'description', label: 'Description' },
+              ]}
+              translations={editing?.translations}
+            />
 
             <DialogFooter className="-mx-5 -mb-5 mt-2 rounded-b-2xl border-t border-sand-200 bg-sand-50/80 px-5 py-3.5">
               <Button

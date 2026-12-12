@@ -3,8 +3,11 @@
 import { Check, ShoppingBag } from 'lucide-react';
 import type { CatchBatchItem } from '../types/catalog.types';
 import { useCatchConfigurator } from '../hooks/useCatchConfigurator';
-import { formatPkr } from '@/lib/formatters/currency';
-import { formatWeight } from '@/lib/formatters/weight';
+import {
+  formatPkrLocalized,
+  formatWeightLocalized,
+  localizeCutOption,
+} from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,7 +19,7 @@ interface CatchConfiguratorProps {
 }
 
 export function CatchConfigurator({ item }: CatchConfiguratorProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const {
     weightPresets,
     selectedWeightGrams,
@@ -46,7 +49,7 @@ export function CatchConfigurator({ item }: CatchConfiguratorProps) {
                   onClick={() => setSelectedWeightGrams(grams)}
                   className="h-10 rounded-xl px-4 text-sm font-semibold"
                 >
-                  {formatWeight(grams)}
+                  {formatWeightLocalized(grams, locale)}
                 </Button>
               );
             })}
@@ -58,7 +61,8 @@ export function CatchConfigurator({ item }: CatchConfiguratorProps) {
             {t.catalog.cleaningAndCut}
           </Label>
           <div className="grid gap-2.5">
-            {item.allowedCuts.map((cut) => {
+            {item.allowedCuts.map((rawCut) => {
+              const cut = localizeCutOption(rawCut, locale);
               const active = cut.id === selectedCut?.id;
               return (
                 <button
@@ -78,7 +82,7 @@ export function CatchConfigurator({ item }: CatchConfiguratorProps) {
                   <span className="shrink-0 rounded-lg bg-white px-2 py-1 text-xs font-bold text-ocean-800 ring-1 ring-sand-200">
                     {cut.feePerKgPkr === 0
                       ? t.catalog.free
-                      : `+${formatPkr(cut.feePerKgPkr)}${t.catalog.perKg.replace(' ', '')}`}
+                      : `+${formatPkrLocalized(cut.feePerKgPkr, locale)} ${t.catalog.perKg}`}
                   </span>
                 </button>
               );
@@ -91,9 +95,11 @@ export function CatchConfigurator({ item }: CatchConfiguratorProps) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-medium text-ocean-900/65">
-              {t.catalog.totalFor} {formatWeight(selectedWeightGrams)}
+              {t.catalog.totalFor} {formatWeightLocalized(selectedWeightGrams, locale)}
             </p>
-            <p className="text-2xl font-extrabold text-ocean-950">{formatPkr(linePricePkr)}</p>
+            <p className="text-2xl font-extrabold text-ocean-950">
+              {formatPkrLocalized(linePricePkr, locale)}
+            </p>
           </div>
 
           <Button

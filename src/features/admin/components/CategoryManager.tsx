@@ -29,6 +29,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AdminFilterBar } from './AdminFilterBar';
+import { TranslationOverrideFields } from './TranslationOverrideFields';
 
 interface CategoryManagerProps {
   categories: CategoryInfo[];
@@ -238,6 +239,14 @@ export function CategoryManager({ categories }: CategoryManagerProps) {
                 <Switch name="isActive" defaultChecked={editing.isActive} />
               </div>
             )}
+
+            <TranslationOverrideFields
+              fields={[
+                { key: 'name', label: 'Name' },
+                { key: 'description', label: 'Description' },
+              ]}
+              translations={editing?.translations}
+            />
 
             <DialogFooter className="-mx-5 -mb-5 mt-2 rounded-b-2xl border-t border-sand-200 bg-sand-50/80 px-5 py-3.5">
               <Button

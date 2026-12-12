@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Noto_Nastaliq_Urdu, Plus_Jakarta_Sans } from 'next/font/google';
+import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import NextTopLoader from 'nextjs-toploader';
 import type { ReactNode } from 'react';
 import './globals.css';
@@ -20,7 +20,7 @@ const jakarta = Plus_Jakarta_Sans({
   variable: '--font-sans',
 });
 
-const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
+const notoSansArabic = Noto_Sans_Arabic({
   subsets: ['arabic'],
   weight: ['400', '500', '600', '700'],
   display: 'swap',
@@ -48,9 +48,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
   return (
     <html
-      lang={locale}
+      lang={locale === 'roman' ? 'en' : locale}
       dir={locale === 'ur' ? 'rtl' : 'ltr'}
-      className={`${jakarta.variable} ${notoNastaliqUrdu.variable} ${jakarta.className}`}
+      className={`${jakarta.variable} ${notoSansArabic.variable} ${jakarta.className}`}
     >
       <body className="flex min-h-screen flex-col">
         <NextTopLoader color="#e85d3f" height={3} showSpinner={false} shadow="0 0 10px #e85d3f" />

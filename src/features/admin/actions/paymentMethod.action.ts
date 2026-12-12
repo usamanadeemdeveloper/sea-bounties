@@ -2,16 +2,24 @@
 
 import { toSlug } from '@/lib/formatters/slug';
 import {
+  extractManualTranslations,
+  translateCatalogEntry,
+} from '@/lib/i18n/translateCatalogEntry';
+import {
   createPaymentMethodSchema,
   updatePaymentMethodSchema,
   type AdminActionState,
 } from '../schemas/admin.schema';
 import { runAdminMutation } from '../lib/runAdminMutation';
 
+const PAYMENT_TRANSLATED_FIELDS = ['label', 'description', 'instructions'] as const;
+
 export async function createPaymentMethodAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, PAYMENT_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const label = String(formData.get('label') ?? '');
@@ -32,6 +40,16 @@ export async function createPaymentMethodAction(
     },
     demoMessage: (data) => `Demo mode: payment method "${data.label}" validated.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'checkout payment method',
+        fields: {
+          label: data.label,
+          description: data.description,
+          instructions: data.instructions,
+        },
+        manualTranslations,
+      });
+
       const { error } = await supabase.from('payment_methods').insert({
         label: data.label,
         slug: data.slug,
@@ -42,6 +60,7 @@ export async function createPaymentMethodAction(
         instructions: data.instructions ?? null,
         sort_order: data.sortOrder,
         is_active: true,
+        translations,
       });
 
       return error
@@ -55,6 +74,8 @@ export async function updatePaymentMethodAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, PAYMENT_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const parsed = updatePaymentMethodSchema.safeParse({
@@ -73,6 +94,16 @@ export async function updatePaymentMethodAction(
     },
     demoMessage: (data) => `Demo mode: payment method "${data.label}" update validated.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'checkout payment method',
+        fields: {
+          label: data.label,
+          description: data.description,
+          instructions: data.instructions,
+        },
+        manualTranslations,
+      });
+
       const { error } = await supabase
         .from('payment_methods')
         .update({
@@ -83,6 +114,7 @@ export async function updatePaymentMethodAction(
           account_number: data.accountNumber ?? null,
           instructions: data.instructions ?? null,
           is_active: data.isActive,
+          translations,
         })
         .eq('id', data.methodId);
 

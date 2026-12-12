@@ -9,13 +9,17 @@ import {
 import { CategorizedCatchSection } from '@/features/catalog/components/CategorizedCatchSection';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { formatPkr } from '@/lib/formatters/currency';
+import {
+  formatPkrLocalized,
+  localizeDeliveryZone,
+  localizeStoreSettings,
+} from '@/lib/i18n/catalogContent';
 import { buildLocalBusinessJsonLd } from '@/lib/seo/structuredData';
 import { getSiteUrl } from '@/lib/config/site';
 import { getServerTranslations } from '@/lib/i18n/server';
 
 export default async function HomePage() {
-  const [batches, categories, zones, settings, { t }] = await Promise.all([
+  const [batches, categories, zones, rawSettings, { locale, t }] = await Promise.all([
     getActiveCatchBatches(),
     getActiveCategories(),
     getActiveDeliveryZones(),
@@ -23,6 +27,8 @@ export default async function HomePage() {
     getServerTranslations(),
   ]);
 
+  const settings = localizeStoreSettings(rawSettings, locale);
+  const localizedZones = zones.map((zone) => localizeDeliveryZone(zone, locale));
   const jsonLd = buildLocalBusinessJsonLd(getSiteUrl());
 
   return (
@@ -105,7 +111,7 @@ export default async function HomePage() {
                   <ShieldCheck className="h-4 w-4 text-ocean-500" />
                   <p className="mt-1.5 font-bold text-white">{t.home.sameDayTitle}</p>
                   <p className="mt-0.5 text-ocean-100/70">
-                    {zones.length} {t.home.karachiZonesSuffix}
+                    {localizedZones.length} {t.home.karachiZonesSuffix}
                   </p>
                 </div>
               </div>
@@ -206,8 +212,8 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <div className="mt-6 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          {zones.map((zone) => (
+        <div className="mt-6 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          {localizedZones.map((zone) => (
             <Card
               key={zone.id}
               className="rounded-2xl border border-sand-200 bg-white shadow-sm"
@@ -221,11 +227,11 @@ export default async function HomePage() {
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-sand-100 pt-3 text-xs">
                   <span className="font-semibold text-ocean-900">
-                    {t.home.feeLabel}: {formatPkr(zone.feePkr)}
+                    {t.home.feeLabel}: {formatPkrLocalized(zone.feePkr, locale)}
                   </span>
                   {zone.freeAbovePkr && (
                     <Badge variant="ocean">
-                      {t.home.freeAbovePrefix} {formatPkr(zone.freeAbovePkr)}
+                      {t.home.freeAbovePrefix} {formatPkrLocalized(zone.freeAbovePkr, locale)}
                     </Badge>
                   )}
                 </div>

@@ -10,6 +10,7 @@ export type AdminTab =
   | 'cuts'
   | 'zones'
   | 'payments'
+  | 'team'
   | 'settings';
 
 export function useAdminTabs() {

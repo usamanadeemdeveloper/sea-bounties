@@ -2,6 +2,7 @@
 
 import { CreditCard, Pencil, Plus, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import { TranslationOverrideFields } from './TranslationOverrideFields';
 import type { PaymentMethodOption } from '@/features/catalog/types/catalog.types';
 import { useAdminActionForm } from '../hooks/useAdminActionForm';
 import {
@@ -308,6 +309,15 @@ export function PaymentMethodManager({
                 <Switch name="isActive" defaultChecked={editing.isActive ?? true} />
               </div>
             )}
+
+            <TranslationOverrideFields
+              fields={[
+                { key: 'label', label: 'Method Name' },
+                { key: 'description', label: 'Subtitle' },
+                { key: 'instructions', label: 'Instructions', multiline: true },
+              ]}
+              translations={editing?.translations}
+            />
 
             <DialogFooter className="-mx-5 -mb-5 mt-2 rounded-b-2xl border-t border-sand-200 bg-sand-50/80 px-5 py-3.5">
               <Button

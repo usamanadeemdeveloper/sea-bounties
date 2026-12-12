@@ -5,7 +5,7 @@ import { ShoppingBag } from 'lucide-react';
 import { useCart } from '../hooks/useCart';
 import { getCartItemKey } from '../services/cart.service';
 import { CartItemRow } from './CartItemRow';
-import { formatPkr } from '@/lib/formatters/currency';
+import { formatPkrLocalized } from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import {
   Sheet,
@@ -19,7 +19,7 @@ import {
 export function CartDrawer() {
   const { items, subtotalPkr, isDrawerOpen, closeDrawer, updateWeight, removeItem } =
     useCart();
-  const { isRtl, t } = useLocale();
+  const { locale, isRtl, t } = useLocale();
 
   return (
     <Sheet open={isDrawerOpen} onOpenChange={(open) => !open && closeDrawer()}>
@@ -61,7 +61,7 @@ export function CartDrawer() {
             <div className="flex w-full items-center justify-between text-sm">
               <span className="text-ocean-900/75">{t.cart.subtotal}</span>
               <span className="text-lg font-bold text-ocean-950">
-                {formatPkr(subtotalPkr)}
+                {formatPkrLocalized(subtotalPkr, locale)}
               </span>
             </div>
             <p className="text-xs text-ocean-900/60">{t.cart.deliveryNote}</p>

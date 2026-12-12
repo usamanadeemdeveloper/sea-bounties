@@ -2,11 +2,17 @@
 
 import { toSlug } from '@/lib/formatters/slug';
 import {
+  extractManualTranslations,
+  translateCatalogEntry,
+} from '@/lib/i18n/translateCatalogEntry';
+import {
   createCategorySchema,
   updateCategorySchema,
   type AdminActionState,
 } from '../schemas/admin.schema';
 import { runAdminMutation } from '../lib/runAdminMutation';
+
+const CATEGORY_TRANSLATED_FIELDS = ['name', 'description'] as const;
 
 function extractCategoryFields(formData: FormData) {
   return {
@@ -19,6 +25,8 @@ export async function createCategoryAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, CATEGORY_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const fields = extractCategoryFields(formData);
@@ -35,12 +43,22 @@ export async function createCategoryAction(
     demoMessage: (data) =>
       `Demo mode: "${data.name}" validated. Connect Supabase to persist categories.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'seafood category',
+        fields: {
+          name: data.name,
+          description: data.description,
+        },
+        manualTranslations,
+      });
+
       const { error } = await supabase.from('categories').insert({
         name: data.name,
         slug: data.slug,
         description: data.description ?? '',
         sort_order: data.sortOrder,
         is_active: true,
+        translations,
       });
 
       return error
@@ -54,6 +72,8 @@ export async function updateCategoryAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
+  const manualTranslations = extractManualTranslations(formData, CATEGORY_TRANSLATED_FIELDS);
+
   return runAdminMutation({
     parse: () => {
       const parsed = updateCategorySchema.safeParse({
@@ -67,12 +87,22 @@ export async function updateCategoryAction(
     },
     demoMessage: (data) => `Demo mode: "${data.name}" update validated.`,
     execute: async (supabase, data) => {
+      const translations = await translateCatalogEntry({
+        entityType: 'seafood category',
+        fields: {
+          name: data.name,
+          description: data.description,
+        },
+        manualTranslations,
+      });
+
       const { error } = await supabase
         .from('categories')
         .update({
           name: data.name,
           description: data.description ?? '',
           is_active: data.isActive,
+          translations,
         })
         .eq('id', data.categoryId);
 

@@ -30,6 +30,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { AdminFilterBar } from './AdminFilterBar';
+import { TranslationOverrideFields } from './TranslationOverrideFields';
 
 interface ZoneManagerProps {
   zones: DeliveryZone[];
@@ -284,6 +285,14 @@ export function ZoneManager({ zones }: ZoneManagerProps) {
                 <Switch name="isActive" defaultChecked={editing.isActive ?? true} />
               </div>
             )}
+
+            <TranslationOverrideFields
+              fields={[
+                { key: 'name', label: 'Zone Name' },
+                { key: 'estimatedWindow', label: 'Delivery Window' },
+              ]}
+              translations={editing?.translations}
+            />
 
             <DialogFooter className="-mx-5 -mb-5 mt-2 rounded-b-2xl border-t border-sand-200 bg-sand-50/80 px-5 py-3.5">
               <Button

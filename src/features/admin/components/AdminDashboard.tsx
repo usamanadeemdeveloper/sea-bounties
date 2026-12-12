@@ -12,6 +12,7 @@ import type {
   StoreSettings,
 } from "@/features/catalog/types/catalog.types";
 import type { AdminOrderSummary } from "@/features/orders/types/order.types";
+import type { AdminTeamMember } from "../types/team.types";
 import { useAdminTabs, type AdminTab } from "../hooks/useAdminTabs";
 import { BatchManager } from "./BatchManager";
 import { OrderManager } from "./OrderManager";
@@ -20,6 +21,7 @@ import { CategoryManager } from "./CategoryManager";
 import { CutManager } from "./CutManager";
 import { ZoneManager } from "./ZoneManager";
 import { PaymentMethodManager } from "./PaymentMethodManager";
+import { TeamManager } from "./TeamManager";
 import { SettingsManager } from "./SettingsManager";
 import { logoutAdminAction } from "../actions/auth.action";
 import { AdminCopilotSheet } from "@/features/ai/components/AdminCopilotSheet";
@@ -44,9 +46,11 @@ interface AdminDashboardProps {
   zones: DeliveryZone[];
   slots: DeliverySlotOption[];
   paymentMethods: PaymentMethodOption[];
+  teamMembers: AdminTeamMember[];
   settings: StoreSettings;
   isDemoMode: boolean;
   adminEmail?: string;
+  currentUserId?: string;
 }
 
 export function AdminDashboard({
@@ -58,9 +62,11 @@ export function AdminDashboard({
   zones,
   slots,
   paymentMethods,
+  teamMembers,
   settings,
   isDemoMode,
   adminEmail,
+  currentUserId,
 }: AdminDashboardProps) {
   const { activeTab, setActiveTab } = useAdminTabs();
 
@@ -82,6 +88,7 @@ export function AdminDashboard({
     { value: "cuts", label: `Cut Styles (${cutOptions.length})` },
     { value: "zones", label: `Karachi Zones (${zones.length})` },
     { value: "payments", label: `Payments (${paymentMethods.length})` },
+    { value: "team", label: `Admin Team (${teamMembers.filter((m) => m.isAdmin).length})` },
     { value: "settings", label: "Slots & Banner" },
   ];
 
@@ -243,6 +250,9 @@ export function AdminDashboard({
         {activeTab === "zones" && <ZoneManager zones={zones} />}
         {activeTab === "payments" && (
           <PaymentMethodManager paymentMethods={paymentMethods} />
+        )}
+        {activeTab === "team" && (
+          <TeamManager members={teamMembers} currentUserId={currentUserId} />
         )}
         {activeTab === "settings" && (
           <SettingsManager slots={slots} settings={settings} />

@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { Anchor, Languages, Menu, ShoppingBag } from 'lucide-react';
+import { Anchor, Menu, ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import { useCart } from '@/features/cart/hooks/useCart';
 import { useLocale } from '@/lib/i18n/LocaleContext';
+import type { Locale } from '@/lib/i18n/translations';
 import { Button } from '@/components/ui/Button';
 import {
   Sheet,
@@ -13,6 +14,12 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+
+const LOCALE_OPTIONS: { value: Locale; label: string }[] = [
+  { value: 'en', label: 'EN' },
+  { value: 'roman', label: 'Roman' },
+  { value: 'ur', label: 'اردو' },
+];
 
 export function Navbar() {
   const { itemCount, openDrawer } = useCart();
@@ -25,9 +32,6 @@ export function Navbar() {
     { href: '/#delivery-zones', label: t.nav.karachiZones },
     { href: '/admin', label: t.nav.harborAdmin },
   ];
-
-  const nextLocale = locale === 'ur' ? 'en' : 'ur';
-  const toggleLabel = locale === 'ur' ? t.nav.switchToEnglish : t.nav.switchToUrdu;
 
   return (
     <header className="sticky top-0 z-40 border-b border-sand-200/80 bg-white/95 backdrop-blur-md">
@@ -70,17 +74,25 @@ export function Navbar() {
                     {link.label}
                   </Link>
                 ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLocale(nextLocale);
-                    setMobileMenuOpen(false);
-                  }}
-                  className="mt-2 flex cursor-pointer items-center gap-2 rounded-xl border border-sand-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-ocean-900 hover:bg-ocean-50"
-                >
-                  <Languages className="h-4 w-4 text-ocean-600" />
-                  <span>{toggleLabel}</span>
-                </button>
+                <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl border border-sand-200 bg-white p-1">
+                  {LOCALE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setLocale(opt.value);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`cursor-pointer rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
+                        locale === opt.value
+                          ? 'bg-ocean-900 text-white shadow-sm'
+                          : 'text-ocean-900 hover:bg-sand-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </nav>
             </SheetContent>
           </Sheet>
@@ -113,17 +125,26 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setLocale(nextLocale)}
-            className="h-9 rounded-xl px-3 text-xs font-bold"
-            aria-label={`Switch language to ${toggleLabel}`}
+          <div
+            role="group"
+            aria-label="Language"
+            className="hidden items-center rounded-xl border border-sand-200 bg-sand-50 p-0.5 sm:inline-flex"
           >
-            <Languages className="h-3.5 w-3.5 text-ocean-600" />
-            <span>{toggleLabel}</span>
-          </Button>
+            {LOCALE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setLocale(opt.value)}
+                className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                  locale === opt.value
+                    ? 'bg-ocean-900 text-white shadow-sm'
+                    : 'text-ocean-900/75 hover:text-ocean-950'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
 
           <Button
             type="button"

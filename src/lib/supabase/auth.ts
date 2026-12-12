@@ -1,9 +1,12 @@
 import { createSupabaseServerClient } from './server';
+import { ensureOwnerAdminMetadata, isDefaultOwnerEmail } from './admin';
 
 export interface AdminAuthCheck {
   authorized: boolean;
   isDemoMode: boolean;
+  userId?: string;
   email?: string;
+  isOwner?: boolean;
 }
 
 /**
@@ -13,7 +16,12 @@ export interface AdminAuthCheck {
 export async function requireAdminSession(): Promise<AdminAuthCheck> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
-    return { authorized: true, isDemoMode: true, email: 'demo@seabounties.local' };
+    return {
+      authorized: true,
+      isDemoMode: true,
+      email: 'demo@seabounties.local',
+      isOwner: true,
+    };
   }
 
   const { data, error } = await supabase.auth.getClaims();
@@ -22,16 +30,25 @@ export async function requireAdminSession(): Promise<AdminAuthCheck> {
   }
 
   const claims = data.claims as Record<string, unknown>;
+  const userId = typeof claims.sub === 'string' ? claims.sub : undefined;
+  const email = typeof claims.email === 'string' ? claims.email : undefined;
   const appMetadata = (claims.app_metadata ?? {}) as Record<string, unknown>;
-  const isAdmin = appMetadata.role === 'admin';
+  const isOwner = isDefaultOwnerEmail(email);
+  const isAdmin = appMetadata.role === 'admin' || isOwner;
 
   if (!isAdmin) {
     return { authorized: false, isDemoMode: false };
   }
 
+  if (isOwner && userId && appMetadata.role !== 'admin') {
+    await ensureOwnerAdminMetadata(userId, email, appMetadata);
+  }
+
   return {
     authorized: true,
     isDemoMode: false,
-    email: typeof claims.email === 'string' ? claims.email : undefined,
+    userId,
+    email,
+    isOwner,
   };
 }

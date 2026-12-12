@@ -1,5 +1,7 @@
 export type FishCategory = string;
 
+export type LocaleTranslationsMap = Record<string, Record<string, string>>;
+
 export interface CategoryInfo {
   id: string;
   slug: string;
@@ -7,6 +9,7 @@ export interface CategoryInfo {
   description: string;
   sortOrder: number;
   isActive: boolean;
+  translations?: LocaleTranslationsMap;
 }
 
 export interface CutOption {
@@ -16,6 +19,7 @@ export interface CutOption {
   description: string;
   feePerKgPkr: number;
   sortOrder?: number;
+  translations?: LocaleTranslationsMap;
 }
 
 export interface SpeciesInfo {
@@ -32,6 +36,7 @@ export interface SpeciesInfo {
   imageUrl: string;
   isFeatured: boolean;
   allowedCutIds?: string[];
+  translations?: LocaleTranslationsMap;
 }
 
 export interface CatchBatchItem {
@@ -56,6 +61,7 @@ export interface DeliveryZone {
   freeAbovePkr: number | null;
   estimatedWindow: string;
   isActive?: boolean;
+  translations?: LocaleTranslationsMap;
 }
 
 export interface DeliverySlotOption {
@@ -64,6 +70,7 @@ export interface DeliverySlotOption {
   label: string;
   sortOrder: number;
   isActive?: boolean;
+  translations?: LocaleTranslationsMap;
 }
 
 export interface StoreSettings {
@@ -83,4 +90,5 @@ export interface PaymentMethodOption {
   instructions: string | null;
   sortOrder: number;
   isActive?: boolean;
+  translations?: LocaleTranslationsMap;
 }

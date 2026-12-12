@@ -5,8 +5,12 @@ import Link from 'next/link';
 import { Anchor, ArrowLeft, ArrowRight } from 'lucide-react';
 import type { CatchBatchItem } from '../types/catalog.types';
 import { getRemainingStockPercent } from '../services/pricing.service';
-import { formatPkr } from '@/lib/formatters/currency';
-import { formatWeight } from '@/lib/formatters/weight';
+import {
+  formatPkrLocalized,
+  formatWeightLocalized,
+  localizeHarborSource,
+  localizeSpecies,
+} from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
@@ -16,7 +20,9 @@ interface CatchCardProps {
 }
 
 export function CatchCard({ item }: CatchCardProps) {
-  const { isRtl, t } = useLocale();
+  const { locale, isRtl, t } = useLocale();
+  const species = localizeSpecies(item.species, locale);
+  const harborSource = localizeHarborSource(item.harborSource, locale);
   const stockPercent = getRemainingStockPercent(item);
   const isLowStock = stockPercent <= 35;
 
@@ -27,19 +33,19 @@ export function CatchCard({ item }: CatchCardProps) {
         className="relative aspect-[16/10] overflow-hidden bg-ocean-900"
       >
         <Image
-          src={item.species.imageUrl}
-          alt={`${item.species.name} (${item.species.localName}) fresh catch Karachi`}
+          src={species.imageUrl}
+          alt={`${species.name} (${species.localName}) fresh catch Karachi`}
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           className="object-cover transition-transform duration-300 group-hover:scale-105"
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ocean-950/60 to-transparent" />
         <div className="absolute start-3 top-3 flex flex-wrap gap-1.5">
-          <Badge variant="ocean">{item.species.localName}</Badge>
+          <Badge variant="ocean">{species.localName}</Badge>
           {isLowStock && <Badge variant="coral">{t.catalog.lowStock}</Badge>}
         </div>
         <div className="absolute bottom-3 end-3 rounded-lg bg-white/95 px-2.5 py-1 text-xs font-extrabold text-ocean-950 shadow-sm backdrop-blur-sm">
-          {formatPkr(item.pricePerKgPkr)}
+          {formatPkrLocalized(item.pricePerKgPkr, locale)}
           <span className="font-normal text-ocean-700"> {t.catalog.perKg}</span>
         </div>
       </Link>
@@ -48,11 +54,11 @@ export function CatchCard({ item }: CatchCardProps) {
         <div>
           <h3 className="text-lg font-extrabold tracking-tight text-ocean-950">
             <Link href={`/catch/${item.species.slug}`} className="hover:text-ocean-600">
-              {item.species.name}
+              {species.name}
             </Link>
           </h3>
           <p className="mt-1 line-clamp-2 text-sm text-ocean-900/75">
-            {item.species.description}
+            {species.description}
           </p>
         </div>
 
@@ -60,10 +66,10 @@ export function CatchCard({ item }: CatchCardProps) {
           <div className="flex items-center justify-between gap-2 text-xs text-ocean-700">
             <span className="inline-flex items-center gap-1 truncate">
               <Anchor className="h-3.5 w-3.5 shrink-0 text-ocean-600" />
-              <span className="truncate">{item.harborSource}</span>
+              <span className="truncate">{harborSource}</span>
             </span>
             <span className="shrink-0 font-semibold text-ocean-950">
-              {formatWeight(item.remainingGrams)} {t.catalog.leftSuffix}
+              {formatWeightLocalized(item.remainingGrams, locale)} {t.catalog.leftSuffix}
             </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand-100">

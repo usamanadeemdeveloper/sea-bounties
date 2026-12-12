@@ -8,7 +8,12 @@ import {
 } from '@/features/catalog/repositories/catalog.repository';
 import { CatchConfigurator } from '@/features/catalog/components/CatchConfigurator';
 import { formatPkr } from '@/lib/formatters/currency';
-import { formatWeight } from '@/lib/formatters/weight';
+import {
+  formatPkrLocalized,
+  formatWeightLocalized,
+  localizeHarborSource,
+  localizeSpecies,
+} from '@/lib/i18n/catalogContent';
 import { buildProductJsonLd } from '@/lib/seo/structuredData';
 import { getSiteUrl } from '@/lib/config/site';
 import { getServerTranslations } from '@/lib/i18n/server';
@@ -41,7 +46,7 @@ export async function generateMetadata({ params }: CatchDetailPageProps): Promis
 
 export default async function CatchDetailPage({ params }: CatchDetailPageProps) {
   const { slug } = await params;
-  const [item, { isRtl, t }] = await Promise.all([
+  const [item, { locale, isRtl, t }] = await Promise.all([
     getCatchBatchBySlug(slug),
     getServerTranslations(),
   ]);
@@ -50,6 +55,8 @@ export default async function CatchDetailPage({ params }: CatchDetailPageProps) 
     notFound();
   }
 
+  const species = localizeSpecies(item.species, locale);
+  const harborSource = localizeHarborSource(item.harborSource, locale);
   const productJsonLd = buildProductJsonLd(item, getSiteUrl());
 
   return (
@@ -70,21 +77,21 @@ export default async function CatchDetailPage({ params }: CatchDetailPageProps) 
       <div className="mt-6 grid gap-10 lg:grid-cols-2">
         <div className="space-y-4">
           <ImageLightbox
-            src={item.species.imageUrl}
-            alt={`${item.species.name} (${item.species.localName})`}
-            priority
-            className="aspect-[16/11] rounded-2xl border border-sand-200 bg-ocean-900"
+            src={species.imageUrl}
+            alt={`${species.name} (${species.localName})`}
+            preload
+            className="aspect-16/11 rounded-2xl border border-sand-200 bg-ocean-900"
           />
 
           <div className="grid grid-cols-2 gap-3 rounded-2xl border border-sand-200 bg-white p-4 text-xs">
             <div>
               <span className="text-ocean-900/60">{t.catalog.harborLanding}</span>
-              <p className="mt-0.5 font-semibold text-ocean-950">{item.harborSource}</p>
+              <p className="mt-0.5 font-semibold text-ocean-950">{harborSource}</p>
             </div>
             <div>
               <span className="text-ocean-900/60">{t.catalog.remainingToday}</span>
               <p className="mt-0.5 font-semibold text-ocean-950">
-                {formatWeight(item.remainingGrams)}
+                {formatWeightLocalized(item.remainingGrams, locale)}
               </p>
             </div>
           </div>
@@ -93,26 +100,26 @@ export default async function CatchDetailPage({ params }: CatchDetailPageProps) 
         <div className="space-y-6">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="ocean">{item.species.localName}</Badge>
-              <Badge variant="sand">{item.species.originWaters}</Badge>
+              <Badge variant="ocean">{species.localName}</Badge>
+              <Badge variant="sand">{species.originWaters}</Badge>
             </div>
             <h1 className="mt-3 text-3xl font-extrabold text-ocean-950 sm:text-4xl">
-              {item.species.name}
+              {species.name}
             </h1>
             <p className="mt-2 text-2xl font-bold text-ocean-800">
-              {formatPkr(item.pricePerKgPkr)}
+              {formatPkrLocalized(item.pricePerKgPkr, locale)}
               <span className="text-sm font-normal text-ocean-600">
                 {' '}
                 {t.catalog.basePriceSuffix}
               </span>
             </p>
             <p className="mt-3 text-sm leading-relaxed text-ocean-900/80">
-              {item.species.description}
+              {species.description}
             </p>
             <div className="mt-4 flex flex-wrap gap-4 text-xs text-ocean-800">
               <span className="inline-flex items-center gap-1.5">
                 <Anchor className="h-4 w-4" />
-                {t.catalog.tastePrefix} {item.species.tasteProfile}
+                {t.catalog.tastePrefix} {species.tasteProfile}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4" />

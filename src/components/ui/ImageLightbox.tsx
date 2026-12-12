@@ -12,7 +12,7 @@ interface ImageLightboxProps {
   className?: string;
   imageClassName?: string;
   sizes?: string;
-  priority?: boolean;
+  preload?: boolean;
   compact?: boolean;
 }
 
@@ -22,7 +22,7 @@ export function ImageLightbox({
   className,
   imageClassName,
   sizes = '(max-width: 1024px) 100vw, 50vw',
-  priority = false,
+  preload = false,
   compact = false,
 }: ImageLightboxProps) {
   const [open, setOpen] = useState(false);
@@ -42,7 +42,7 @@ export function ImageLightbox({
           src={src}
           alt={alt}
           fill
-          priority={priority}
+          preload={preload}
           sizes={sizes}
           className={cn(
             'object-cover transition-transform duration-300 group-hover:scale-[1.02]',
@@ -51,13 +51,13 @@ export function ImageLightbox({
         />
         <span
           className={cn(
-            'pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-ocean-950/75 text-white backdrop-blur-sm transition-opacity',
+            'pointer-events-none absolute inline-flex items-center justify-center gap-1.5 rounded-full bg-ocean-950/75 text-white backdrop-blur-sm transition-opacity',
             compact
-              ? 'p-1.5 opacity-80 group-hover:opacity-100'
-              : 'px-2.5 py-1 text-[11px] font-semibold opacity-90 group-hover:opacity-100'
+              ? 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-1.5 opacity-85 group-hover:opacity-100'
+              : 'bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 text-[11px] font-semibold leading-none opacity-90 group-hover:opacity-100'
           )}
         >
-          <Expand className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+          <Expand className={cn('shrink-0', compact ? 'h-3 w-3' : 'h-3.5 w-3.5')} />
           {!compact && <span>Full Screen</span>}
         </span>
       </button>

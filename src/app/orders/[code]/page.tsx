@@ -4,7 +4,7 @@ import { getActivePaymentMethods } from '@/features/catalog/repositories/catalog
 import { getPublicOrderPaymentSummary } from '@/features/orders/repositories/order.repository';
 import { buildWhatsAppOrderUrl } from '@/features/orders/services/order.service';
 import { PaymentInstructionsCard } from '@/features/orders/components/PaymentInstructionsCard';
-import { formatPkr } from '@/lib/formatters/currency';
+import { formatPkrLocalized, localizePaymentMethod } from '@/lib/i18n/catalogContent';
 import { getServerTranslations } from '@/lib/i18n/server';
 import { CatchAlertPrompt } from '@/features/notifications/components/CatchAlertPrompt';
 import { Badge } from '@/components/ui/Badge';
@@ -21,7 +21,7 @@ export default async function OrderConfirmationPage({
   searchParams,
 }: OrderConfirmationPageProps) {
   const [{ code }, { total }] = await Promise.all([params, searchParams]);
-  const [orderSummary, paymentMethods, { t }] = await Promise.all([
+  const [orderSummary, paymentMethods, { locale, t }] = await Promise.all([
     getPublicOrderPaymentSummary(code),
     getActivePaymentMethods(),
     getServerTranslations(),
@@ -30,8 +30,11 @@ export default async function OrderConfirmationPage({
   const totalNumber = orderSummary?.totalPkr ?? (total ? Number(total) : undefined);
   const whatsappUrl = buildWhatsAppOrderUrl(code, totalNumber);
 
-  const matchedMethod = orderSummary
+  const rawMatchedMethod = orderSummary
     ? paymentMethods.find((pm) => pm.slug === orderSummary.paymentMethod)
+    : undefined;
+  const matchedMethod = rawMatchedMethod
+    ? localizePaymentMethod(rawMatchedMethod, locale)
     : undefined;
 
   return (
@@ -79,7 +82,7 @@ export default async function OrderConfirmationPage({
                     {t.orderConfirmation.totalPayable}
                   </span>
                   <span className="font-extrabold text-ocean-950">
-                    {formatPkr(totalNumber)}
+                    {formatPkrLocalized(totalNumber, locale)}
                   </span>
                 </div>
               </>

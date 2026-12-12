@@ -3,8 +3,12 @@
 import type { CartItem } from '@/features/cart/types/cart.types';
 import type { DeliveryZone } from '@/features/catalog/types/catalog.types';
 import { calculateCatchLinePricePkr } from '@/features/catalog/services/pricing.service';
-import { formatPkr } from '@/lib/formatters/currency';
-import { formatWeight } from '@/lib/formatters/weight';
+import {
+  formatPkrLocalized,
+  formatWeightLocalized,
+  localizeDeliveryZone,
+  localizeSpeciesName,
+} from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,10 +29,11 @@ export function OrderSummaryCard({
   totalPkr,
   selectedZone,
 }: OrderSummaryCardProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const localizedZone = selectedZone ? localizeDeliveryZone(selectedZone, locale) : null;
   const remainingForFreeDelivery =
-    selectedZone?.freeAbovePkr && deliveryFeePkr > 0
-      ? Math.max(0, selectedZone.freeAbovePkr - subtotalPkr)
+    localizedZone?.freeAbovePkr && deliveryFeePkr > 0
+      ? Math.max(0, localizedZone.freeAbovePkr - subtotalPkr)
       : 0;
 
   return (
@@ -58,12 +63,13 @@ export function OrderSummaryCard({
               >
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-ocean-950">
-                    {item.speciesName} · {formatWeight(item.weightGrams)}
+                    {localizeSpeciesName(item.speciesSlug, item.speciesName, locale)} ·{' '}
+                    {formatWeightLocalized(item.weightGrams, locale)}
                   </p>
                   <p className="text-xs text-ocean-900/65">{item.cutLabel}</p>
                 </div>
                 <span className="shrink-0 font-bold text-ocean-950">
-                  {formatPkr(lineTotal)}
+                  {formatPkrLocalized(lineTotal, locale)}
                 </span>
               </div>
             );
@@ -73,8 +79,8 @@ export function OrderSummaryCard({
         {remainingForFreeDelivery > 0 && (
           <div className="rounded-xl bg-ocean-50 px-3 py-2 text-xs font-medium text-ocean-800">
             {t.checkout.freeDeliveryHintPrefix}{' '}
-            <strong>{formatPkr(remainingForFreeDelivery)}</strong>{' '}
-            {t.checkout.freeDeliveryHintMid} {selectedZone?.name}.
+            <strong>{formatPkrLocalized(remainingForFreeDelivery, locale)}</strong>{' '}
+            {t.checkout.freeDeliveryHintMid} {localizedZone?.name}.
           </div>
         )}
 
@@ -83,25 +89,27 @@ export function OrderSummaryCard({
         <div className="space-y-2 text-sm">
           <div className="flex justify-between text-ocean-900/75">
             <span>{t.checkout.catchSubtotal}</span>
-            <span className="font-semibold text-ocean-950">{formatPkr(subtotalPkr)}</span>
+            <span className="font-semibold text-ocean-950">
+              {formatPkrLocalized(subtotalPkr, locale)}
+            </span>
           </div>
           <div className="flex justify-between gap-2 text-ocean-900/75">
             <span className="truncate">
               {t.checkout.chilledVan}
-              {selectedZone ? ` (${selectedZone.estimatedWindow})` : ''}
+              {localizedZone ? ` (${localizedZone.estimatedWindow})` : ''}
             </span>
             <span className="shrink-0 font-semibold text-ocean-950">
               {deliveryFeePkr === 0 ? (
                 <Badge variant="ocean">{t.checkout.free}</Badge>
               ) : (
-                formatPkr(deliveryFeePkr)
+                formatPkrLocalized(deliveryFeePkr, locale)
               )}
             </span>
           </div>
           <Separator className="my-2 bg-sand-100" />
           <div className="flex justify-between text-base font-extrabold text-ocean-950">
             <span>{t.checkout.totalPayable}</span>
-            <span>{formatPkr(totalPkr)}</span>
+            <span>{formatPkrLocalized(totalPkr, locale)}</span>
           </div>
         </div>
       </CardContent>

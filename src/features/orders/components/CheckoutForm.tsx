@@ -9,6 +9,11 @@ import type {
 } from '@/features/catalog/types/catalog.types';
 import { useCheckoutForm } from '../hooks/useCheckoutForm';
 import { OrderSummaryCard } from './OrderSummaryCard';
+import {
+  localizeDeliverySlot,
+  localizeDeliveryZone,
+  localizePaymentMethod,
+} from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -37,7 +42,11 @@ export function CheckoutForm({
   paymentMethods,
   isStoreOpen = true,
 }: CheckoutFormProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const localizedZones = zones.map((zone) => localizeDeliveryZone(zone, locale));
+  const localizedSlots = slots.map((slot) => localizeDeliverySlot(slot, locale));
+  const localizedPayments = paymentMethods.map((pm) => localizePaymentMethod(pm, locale));
+
   const {
     items,
     subtotalPkr,
@@ -51,7 +60,7 @@ export function CheckoutForm({
     state,
     formAction,
     isPending,
-  } = useCheckoutForm(zones);
+  } = useCheckoutForm(localizedZones);
 
   if (items.length === 0) {
     return (
@@ -132,7 +141,7 @@ export function CheckoutForm({
                 name="deliveryZoneId"
                 value={selectedZoneId}
                 onValueChange={(value) => value && setSelectedZoneId(value)}
-                items={zones.map((zone) => ({
+                items={localizedZones.map((zone) => ({
                   value: zone.id,
                   label: `${zone.name} — ${zone.estimatedWindow}`,
                 }))}
@@ -144,7 +153,7 @@ export function CheckoutForm({
                   <SelectValue placeholder={t.checkout.selectArea} />
                 </SelectTrigger>
                 <SelectContent>
-                  {zones.map((zone) => (
+                  {localizedZones.map((zone) => (
                     <SelectItem key={zone.id} value={zone.id}>
                       {zone.name} — {zone.estimatedWindow}
                     </SelectItem>
@@ -177,8 +186,8 @@ export function CheckoutForm({
                 </Label>
                 <Select
                   name="deliverySlot"
-                  defaultValue={slots[0]?.slug ?? 'morning_8_12'}
-                  items={slots.map((slot) => ({
+                  defaultValue={localizedSlots[0]?.slug ?? 'morning_8_12'}
+                  items={localizedSlots.map((slot) => ({
                     value: slot.slug,
                     label: slot.label,
                   }))}
@@ -190,7 +199,7 @@ export function CheckoutForm({
                     <SelectValue placeholder={t.checkout.selectSlot} />
                   </SelectTrigger>
                   <SelectContent>
-                    {slots.map((slot) => (
+                    {localizedSlots.map((slot) => (
                       <SelectItem key={slot.id} value={slot.slug}>
                         {slot.label}
                       </SelectItem>
@@ -205,8 +214,8 @@ export function CheckoutForm({
                 </Label>
                 <Select
                   name="paymentMethod"
-                  defaultValue={paymentMethods[0]?.slug ?? 'cod'}
-                  items={paymentMethods.map((pm) => ({
+                  defaultValue={localizedPayments[0]?.slug ?? 'cod'}
+                  items={localizedPayments.map((pm) => ({
                     value: pm.slug,
                     label: pm.label,
                   }))}
@@ -218,7 +227,7 @@ export function CheckoutForm({
                     <SelectValue placeholder={t.checkout.selectPaymentMethod} />
                   </SelectTrigger>
                   <SelectContent>
-                    {paymentMethods.map((pm) => (
+                    {localizedPayments.map((pm) => (
                       <SelectItem key={pm.id} value={pm.slug}>
                         {pm.label}
                       </SelectItem>
