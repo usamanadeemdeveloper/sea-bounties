@@ -38,10 +38,6 @@ export function useLiveStockSnapshot() {
   }, []);
 
   useEffect(() => {
-    const initialTimer = setTimeout(() => {
-      void refresh();
-    }, 0);
-
     const interval = setInterval(() => {
       void refresh();
     }, POLL_INTERVAL_MS);
@@ -56,7 +52,6 @@ export function useLiveStockSnapshot() {
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     return () => {
-      clearTimeout(initialTimer);
       clearInterval(interval);
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);

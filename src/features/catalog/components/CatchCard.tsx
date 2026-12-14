@@ -18,9 +18,10 @@ import { Card, CardContent, CardFooter } from '@/components/ui/card';
 
 interface CatchCardProps {
   item: CatchBatchItem;
+  preload?: boolean;
 }
 
-export const CatchCard = memo(function CatchCard({ item }: CatchCardProps) {
+export const CatchCard = memo(function CatchCard({ item, preload = false }: CatchCardProps) {
   const { locale, isRtl, t } = useLocale();
   const species = localizeSpecies(item.species, locale);
   const harborSource = localizeHarborSource(item.harborSource, locale);
@@ -37,7 +38,8 @@ export const CatchCard = memo(function CatchCard({ item }: CatchCardProps) {
           src={species.imageUrl}
           alt={`${species.name} (${species.localName}) fresh catch Karachi`}
           fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          preload={preload}
+          sizes="(max-width: 639px) calc(100vw - 2rem), (max-width: 1023px) calc(50vw - 2rem), 360px"
           className="object-cover transition-transform duration-300 group-hover:scale-105"
         />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-ocean-950/60 to-transparent" />

@@ -39,8 +39,8 @@ export function CatchGrid({
 
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {batches.map((batch) => (
-        <CatchCard key={batch.batchId} item={batch} />
+      {batches.map((batch, index) => (
+        <CatchCard key={batch.batchId} item={batch} preload={index === 0} />
       ))}
     </div>
   );

@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
-import NextTopLoader from 'nextjs-toploader';
 import type { ReactNode } from 'react';
 import './globals.css';
+import { RootClientShell } from '@/components/layout/RootClientShell';
 import { ToastProvider } from '@/components/ui/ToastContext';
-import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { getSiteUrl } from '@/lib/config/site';
 import { LocaleProvider } from '@/lib/i18n/LocaleContext';
@@ -41,20 +40,23 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getServerLocale();
+  const fontClasses =
+    locale === 'ur'
+      ? `${jakarta.variable} ${notoSansArabic.variable} ${jakarta.className}`
+      : `${jakarta.variable} ${jakarta.className}`;
 
   return (
     <html
       lang={locale === 'roman' ? 'en' : locale}
       dir={locale === 'ur' ? 'rtl' : 'ltr'}
-      className={`${jakarta.variable} ${notoSansArabic.variable} ${jakarta.className}`}
+      className={fontClasses}
     >
       <body className="flex min-h-screen flex-col">
-        <NextTopLoader color="#e85d3f" height={3} showSpinner={false} shadow="0 0 10px #e85d3f" />
         <LocaleProvider initialLocale={locale}>
           <TooltipProvider>
             <ToastProvider>
               {children}
-              <Toaster position={locale === 'ur' ? 'bottom-left' : 'bottom-right'} richColors />
+              <RootClientShell locale={locale} />
             </ToastProvider>
           </TooltipProvider>
         </LocaleProvider>
