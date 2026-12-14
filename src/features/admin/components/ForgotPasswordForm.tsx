@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, Mail } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -15,14 +15,17 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
+import { verifyAuthTurnstileAction } from '@/features/auth/actions/verifyTurnstile.action';
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
@@ -33,6 +36,15 @@ export function ForgotPasswordForm() {
     setError(null);
     setIsPending(true);
     try {
+      const humanCheck = await verifyAuthTurnstileAction({
+        turnstileToken,
+        scope: 'admin_recovery',
+      });
+      if (!humanCheck.ok) {
+        setError(humanCheck.error ?? 'Please complete the human verification check.');
+        return;
+      }
+
       const supabase = createSupabaseBrowserClient();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
         redirectTo: `${window.location.origin}/auth/callback?next=/admin/reset-password`,
@@ -40,7 +52,6 @@ export function ForgotPasswordForm() {
 
       if (resetError) {
         setError(resetError.message || 'Could not send password reset email.');
-        setIsPending(false);
         return;
       }
 
@@ -112,6 +123,8 @@ export function ForgotPasswordForm() {
                 className="h-10 rounded-xl border-sand-200 bg-white px-3.5 text-sm"
               />
             </div>
+
+            <TurnstileWidget onTokenChange={setTurnstileToken} />
 
             <Button type="submit" size="lg" disabled={isPending} className="w-full">
               {isPending ? 'Sending Link...' : 'Send Reset Link'}

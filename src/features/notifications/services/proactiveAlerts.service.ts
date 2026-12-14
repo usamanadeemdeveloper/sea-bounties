@@ -1,5 +1,6 @@
 import { PROACTIVE_ALERTS_SYSTEM_PROMPT } from '@/lib/ai/prompts';
 import { generateAiCompletion } from '@/lib/ai/provider';
+import { stripJsonCodeFences } from '@/lib/ai/utils';
 import { formatWeight } from '@/lib/formatters/weight';
 import { claimProactiveAlertLock } from '@/lib/security/rateLimit';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
@@ -189,7 +190,7 @@ export async function dispatchProactiveCatchAlerts({
   const copyMap = new Map<string, { title: string; body: string }>();
   if (aiRes.ok) {
     try {
-      const parsed = aiCopyResponseSchema.safeParse(JSON.parse(aiRes.text));
+      const parsed = aiCopyResponseSchema.safeParse(JSON.parse(stripJsonCodeFences(aiRes.text)));
       if (parsed.success) {
         for (const item of parsed.data.alerts) {
           copyMap.set(item.subscriptionId, { title: item.title, body: item.body });

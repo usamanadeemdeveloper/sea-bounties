@@ -21,12 +21,21 @@ declare global {
   }
 }
 
-export function TurnstileWidget() {
+interface TurnstileWidgetProps {
+  onTokenChange?: (token: string) => void;
+}
+
+export function TurnstileWidget({ onTokenChange }: TurnstileWidgetProps = {}) {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
+  const onTokenChangeRef = useRef(onTokenChange);
   const [token, setToken] = useState('');
   const [scriptReady, setScriptReady] = useState(false);
+
+  useEffect(() => {
+    onTokenChangeRef.current = onTokenChange;
+  }, [onTokenChange]);
 
   useEffect(() => {
     if (!siteKey || !scriptReady || !containerRef.current || !window.turnstile) {
@@ -38,12 +47,17 @@ export function TurnstileWidget() {
       widgetIdRef.current = null;
     }
 
+    const updateToken = (nextToken: string) => {
+      setToken(nextToken);
+      onTokenChangeRef.current?.(nextToken);
+    };
+
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
       sitekey: siteKey,
       theme: 'light',
-      callback: (nextToken) => setToken(nextToken),
-      'expired-callback': () => setToken(''),
-      'error-callback': () => setToken(''),
+      callback: (nextToken) => updateToken(nextToken),
+      'expired-callback': () => updateToken(''),
+      'error-callback': () => updateToken(''),
     });
 
     return () => {
@@ -59,7 +73,7 @@ export function TurnstileWidget() {
   }
 
   return (
-    <div className="space-y-1.5">
+    <div className="flex justify-center pt-0.5">
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"

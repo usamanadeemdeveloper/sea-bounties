@@ -3,13 +3,9 @@ import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import NextTopLoader from 'nextjs-toploader';
 import type { ReactNode } from 'react';
 import './globals.css';
-import { CartProvider } from '@/features/cart/context/CartContext';
-import { CartDrawer } from '@/features/cart/components/CartDrawer';
-import { SupportConciergeSheet } from '@/features/ai/components/SupportConciergeSheet';
-import { Navbar } from '@/components/layout/Navbar';
-import { Footer } from '@/components/layout/Footer';
 import { ToastProvider } from '@/components/ui/ToastContext';
 import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { getSiteUrl } from '@/lib/config/site';
 import { LocaleProvider } from '@/lib/i18n/LocaleContext';
 import { getServerLocale } from '@/lib/i18n/server';
@@ -55,16 +51,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="flex min-h-screen flex-col">
         <NextTopLoader color="#e85d3f" height={3} showSpinner={false} shadow="0 0 10px #e85d3f" />
         <LocaleProvider initialLocale={locale}>
-          <ToastProvider>
-            <CartProvider>
-              <Navbar />
-              <main className="flex-1">{children}</main>
-              <Footer />
-              <CartDrawer />
-              <SupportConciergeSheet />
+          <TooltipProvider>
+            <ToastProvider>
+              {children}
               <Toaster position={locale === 'ur' ? 'bottom-left' : 'bottom-right'} richColors />
-            </CartProvider>
-          </ToastProvider>
+            </ToastProvider>
+          </TooltipProvider>
         </LocaleProvider>
       </body>
     </html>

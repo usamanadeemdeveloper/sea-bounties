@@ -6,7 +6,11 @@ import type {
   SpeciesTable,
 } from './database/catalog.tables';
 import type { DeliverySlotsTable, DeliveryZonesTable } from './database/delivery.tables';
-import type { CheckCheckoutRateLimitFn, CreateOrderAtomicFn } from './database/functions';
+import type {
+  CheckCheckoutRateLimitFn,
+  CreateOrderAtomicFn,
+  UpdateOrderStatusAtomicFn,
+} from './database/functions';
 import type {
   NotificationLogsTable,
   PushSubscriptionsTable,
@@ -51,6 +55,7 @@ export interface Database {
     Functions: {
       check_checkout_rate_limit: CheckCheckoutRateLimitFn;
       create_order_atomic: CreateOrderAtomicFn;
+      update_order_status_atomic: UpdateOrderStatusAtomicFn;
     };
   };
 }

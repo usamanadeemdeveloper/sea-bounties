@@ -4,6 +4,16 @@ import { cookies } from 'next/headers';
 import type { Database } from './database.types';
 
 /**
+ * Lightweight env check for Supabase configuration (used for demo-mode detection).
+ */
+export function isSupabaseConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  );
+}
+
+/**
  * Cookieless public Supabase client safe for `unstable_cache` and static/ISR routes.
  */
 export function createSupabasePublicClient() {

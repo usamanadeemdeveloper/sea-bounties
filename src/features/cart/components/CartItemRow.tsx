@@ -10,6 +10,7 @@ import {
 } from '@/lib/i18n/catalogContent';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Button } from '@/components/ui/Button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface CartItemRowProps {
   item: CartItem;
@@ -32,46 +33,67 @@ export function CartItemRow({ item, onUpdateWeight, onRemove }: CartItemRowProps
         <p className="truncate text-sm font-bold text-ocean-950">{displayName}</p>
         <p className="mt-0.5 text-xs text-ocean-900/70">{item.cutLabel}</p>
         <div className="mt-2.5 flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-xs"
-            aria-label="Decrease weight by 250g"
-            onClick={() =>
-              onUpdateWeight(item.batchId, item.cutOptionId, item.weightGrams - 250)
-            }
-          >
-            <Minus className="h-3 w-3" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label="Decrease weight by 250g"
+                  onClick={() =>
+                    onUpdateWeight(item.batchId, item.cutOptionId, item.weightGrams - 250)
+                  }
+                >
+                  <Minus className="h-3 w-3" />
+                </Button>
+              }
+            />
+            <TooltipContent>Decrease 250g</TooltipContent>
+          </Tooltip>
           <span className="min-w-[3.5rem] text-center text-xs font-bold text-ocean-950">
             {formatWeightLocalized(item.weightGrams, locale)}
           </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-xs"
-            aria-label="Increase weight by 250g"
-            onClick={() =>
-              onUpdateWeight(item.batchId, item.cutOptionId, item.weightGrams + 250)
-            }
-            disabled={item.weightGrams + 250 > item.maxAvailableGrams}
-          >
-            <Plus className="h-3 w-3" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label="Increase weight by 250g"
+                  onClick={() =>
+                    onUpdateWeight(item.batchId, item.cutOptionId, item.weightGrams + 250)
+                  }
+                  disabled={item.weightGrams + 250 > item.maxAvailableGrams}
+                >
+                  <Plus className="h-3 w-3" />
+                </Button>
+              }
+            />
+            <TooltipContent>Increase 250g</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 
       <div className="flex flex-col items-end justify-between gap-3">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Remove ${displayName}`}
-          onClick={() => onRemove(item.batchId, item.cutOptionId)}
-          className="text-ocean-900/45 hover:text-coral-600"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Remove ${displayName}`}
+                onClick={() => onRemove(item.batchId, item.cutOptionId)}
+                className="text-ocean-900/45 hover:text-coral-600"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            }
+          />
+          <TooltipContent>Remove item</TooltipContent>
+        </Tooltip>
         <p className="text-sm font-extrabold text-ocean-950">
           {formatPkrLocalized(lineTotal, locale)}
         </p>

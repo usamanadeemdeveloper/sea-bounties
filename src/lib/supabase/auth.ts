@@ -1,3 +1,4 @@
+import { isAdminClaims } from '@/features/admin/lib/isAdminUser';
 import { createSupabaseServerClient } from './server';
 import { ensureOwnerAdminMetadata, isDefaultOwnerEmail } from './admin';
 
@@ -34,9 +35,8 @@ export async function requireAdminSession(): Promise<AdminAuthCheck> {
   const email = typeof claims.email === 'string' ? claims.email : undefined;
   const appMetadata = (claims.app_metadata ?? {}) as Record<string, unknown>;
   const isOwner = isDefaultOwnerEmail(email);
-  const isAdmin = appMetadata.role === 'admin' || isOwner;
 
-  if (!isAdmin) {
+  if (!isAdminClaims(claims)) {
     return { authorized: false, isDemoMode: false };
   }
 

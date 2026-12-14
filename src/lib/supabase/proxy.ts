@@ -1,5 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { isAdminClaims } from '@/features/admin/lib/isAdminUser';
+import { sanitizeNextPath } from '@/features/auth/lib/sanitizeNextPath';
 
 export async function updateSession(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -11,11 +13,17 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  // Handle Supabase Dashboard password recovery links that land on Site URL (/?code=...)
+  // Handle Supabase links that land on Site URL (/?code=...) without losing customer vs admin separation
   if (request.nextUrl.pathname === '/' && request.nextUrl.searchParams.has('code')) {
     const callbackUrl = new URL('/auth/callback', request.url);
     callbackUrl.searchParams.set('code', request.nextUrl.searchParams.get('code') ?? '');
-    callbackUrl.searchParams.set('next', '/admin/reset-password');
+    const linkType = request.nextUrl.searchParams.get('type');
+    const nextParam = request.nextUrl.searchParams.get('next');
+    const safeNext = sanitizeNextPath(nextParam, {
+      allowAdmin: true,
+      fallback: linkType === 'recovery' ? '/reset-password' : '/my-orders',
+    });
+    callbackUrl.searchParams.set('next', safeNext);
     return NextResponse.redirect(callbackUrl);
   }
 
@@ -51,9 +59,17 @@ export async function updateSession(request: NextRequest) {
     !request.nextUrl.pathname.startsWith('/admin/forgot-password') &&
     !request.nextUrl.pathname.startsWith('/admin/reset-password');
 
-  if (isProtectedAdminRoute && !data?.claims) {
-    const loginUrl = new URL('/admin/login', request.url);
-    return NextResponse.redirect(loginUrl);
+  if (isProtectedAdminRoute) {
+    if (!data?.claims) {
+      return NextResponse.redirect(new URL('/admin/login', request.url));
+    }
+
+    const claims = data.claims as Record<string, unknown>;
+    if (!isAdminClaims(claims)) {
+      const loginUrl = new URL('/admin/login', request.url);
+      loginUrl.searchParams.set('error', 'not_admin');
+      return NextResponse.redirect(loginUrl);
+    }
   }
 
   return supabaseResponse;

@@ -50,9 +50,23 @@ export interface AdminOrderSummary {
 
 export interface PublicOrderPaymentSummary {
   orderCode: string;
+  userId: string | null;
+  status: OrderStatus;
+  deliverySlot: string;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   paymentProofUrl: string | null;
   paymentAiNote: string | null;
+  subtotalPkr: number;
+  deliveryFeePkr: number;
   totalPkr: number;
+  createdAt: string;
+  items: AdminOrderItemSummary[];
+}
+
+export interface CustomerOrderDefaults {
+  customerName: string;
+  customerPhone: string;
+  deliveryZoneId: string;
+  deliveryAddress: string;
 }

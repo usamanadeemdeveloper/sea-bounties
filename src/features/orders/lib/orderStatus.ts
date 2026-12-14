@@ -1,3 +1,4 @@
+import type { Translations } from '@/lib/i18n/types';
 import { ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/supabase/database.types';
 import type { OrderStatus, PaymentStatus } from '../types/order.types';
 
@@ -54,3 +55,38 @@ export const getOrderStatusBadge = (status: OrderStatus): BadgeMeta => ({
 });
 
 export const getPaymentStatusBadge = (status: PaymentStatus): BadgeMeta => PAYMENT_BADGES[status];
+
+export function getLocalizedOrderStatusBadge(
+  status: OrderStatus,
+  t: Translations
+): BadgeMeta {
+  const labels: Record<OrderStatus, string> = {
+    pending: t.orderConfirmation.statusStepPending,
+    confirmed: t.orderConfirmation.statusStepConfirmed,
+    cleaning: t.orderConfirmation.statusStepCleaning,
+    out_for_delivery: t.orderConfirmation.statusStepDispatched,
+    delivered: t.orderConfirmation.statusStepDelivered,
+    cancelled: t.orderConfirmation.statusStepCancelled,
+  };
+  return {
+    label: labels[status] ?? ORDER_STATUS_LABELS[status],
+    variant: ORDER_STATUS_VARIANTS[status],
+  };
+}
+
+export function getLocalizedPaymentStatusBadge(
+  status: PaymentStatus,
+  t: Translations
+): BadgeMeta {
+  const labels: Record<PaymentStatus, string> = {
+    unpaid: t.orderConfirmation.statusUnpaid,
+    proof_submitted: t.orderConfirmation.statusProofSubmitted,
+    ai_verified: t.orderConfirmation.statusAiVerified,
+    needs_review: t.orderConfirmation.statusNeedsReview,
+    paid: t.orderConfirmation.statusPaid,
+  };
+  return {
+    label: labels[status] ?? PAYMENT_BADGES[status].label,
+    variant: PAYMENT_BADGES[status].variant,
+  };
+}

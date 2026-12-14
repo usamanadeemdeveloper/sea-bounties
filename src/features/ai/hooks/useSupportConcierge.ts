@@ -6,11 +6,38 @@ import { HttpError, httpClient } from '@/lib/api/httpClient';
 import type { AiChatMessage } from '@/lib/ai/provider';
 import { SupportConciergeEndpoint } from '../types/ai.types';
 
+const STORAGE_KEY = 'sb_concierge_messages_v1';
+
 const INITIAL_MESSAGE: AiChatMessage = {
   role: 'assistant',
   content:
     "Assalam-o-Alaikum! Ask me what's fresh at Keamari today, which fish suits your recipe, or delivery fees for your Karachi area.",
 };
+
+function readStoredMessages(): AiChatMessage[] {
+  if (typeof window === 'undefined') return [INITIAL_MESSAGE];
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return [INITIAL_MESSAGE];
+    const parsed = JSON.parse(raw) as unknown;
+    if (
+      Array.isArray(parsed) &&
+      parsed.length > 0 &&
+      parsed.every(
+        (m) =>
+          typeof m === 'object' &&
+          m !== null &&
+          (m.role === 'user' || m.role === 'assistant') &&
+          typeof m.content === 'string'
+      )
+    ) {
+      return parsed as AiChatMessage[];
+    }
+  } catch {
+    // Ignore storage parse errors
+  }
+  return [INITIAL_MESSAGE];
+}
 
 export function useSupportConcierge() {
   const [open, setOpen] = useState(false);
@@ -27,13 +54,35 @@ export function useSupportConcierge() {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    const id = queueMicrotask(() => {
+      setMessages(readStoredMessages());
+    });
+    return () => {
+      void id;
+    };
+  }, []);
+
+  useEffect(() => {
     messagesRef.current = messages;
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-20)));
+    } catch {
+      // Ignore storage quota errors
+    }
   }, [messages]);
 
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort();
     };
+  }, []);
+
+  const resetChat = useCallback(() => {
+    abortControllerRef.current?.abort();
+    queueRef.current = [];
+    setQueuedCount(0);
+    setErrorMessage(null);
+    setMessages([INITIAL_MESSAGE]);
   }, []);
 
   const runStream = useCallback(async (initialPrompt: string) => {
@@ -144,5 +193,6 @@ export function useSupportConcierge() {
     queuedCount,
     errorMessage,
     sendMessage,
+    resetChat,
   };
 }

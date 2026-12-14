@@ -45,16 +45,53 @@ export const mapOrderRow = (o: RawOrderRow): AdminOrderSummary => ({
     })),
 });
 
+export const PUBLIC_ORDER_SELECT = `
+  order_code, user_id, status, delivery_slot, payment_method, payment_status,
+  payment_proof_url, payment_ai_note, subtotal_pkr, delivery_fee_pkr,
+  total_pkr, created_at,
+  order_items (species_name, cut_label, weight_grams, line_total_pkr)
+`;
+
+export type RawPublicOrderRow = Pick<
+  Tables<'orders'>,
+  | 'order_code'
+  | 'user_id'
+  | 'status'
+  | 'delivery_slot'
+  | 'payment_method'
+  | 'payment_status'
+  | 'payment_proof_url'
+  | 'payment_ai_note'
+  | 'subtotal_pkr'
+  | 'delivery_fee_pkr'
+  | 'total_pkr'
+  | 'created_at'
+> & {
+  order_items?: Pick<
+    Tables<'order_items'>,
+    'species_name' | 'cut_label' | 'weight_grams' | 'line_total_pkr'
+  >[];
+};
+
 export const mapPaymentSummaryRow = (
-    o: Pick<
-        Tables<'orders'>,
-        'order_code' | 'payment_method' | 'payment_status' | 'payment_proof_url' | 'payment_ai_note' | 'total_pkr'
-    >
+  o: RawPublicOrderRow
 ): PublicOrderPaymentSummary => ({
-    orderCode: o.order_code,
-    paymentMethod: o.payment_method,
-    paymentStatus: o.payment_status,
-    paymentProofUrl: o.payment_proof_url,
-    paymentAiNote: o.payment_ai_note,
-    totalPkr: o.total_pkr,
+  orderCode: o.order_code,
+  userId: o.user_id,
+  status: o.status,
+  deliverySlot: o.delivery_slot,
+  paymentMethod: o.payment_method,
+  paymentStatus: o.payment_status,
+  paymentProofUrl: o.payment_proof_url,
+  paymentAiNote: o.payment_ai_note,
+  subtotalPkr: o.subtotal_pkr,
+  deliveryFeePkr: o.delivery_fee_pkr,
+  totalPkr: o.total_pkr,
+  createdAt: o.created_at,
+  items: (o.order_items ?? []).map((i) => ({
+    speciesName: i.species_name,
+    cutLabel: i.cut_label,
+    weightGrams: i.weight_grams,
+    lineTotalPkr: i.line_total_pkr,
+  })),
 });

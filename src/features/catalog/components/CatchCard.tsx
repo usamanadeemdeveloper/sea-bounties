@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Anchor, ArrowLeft, ArrowRight } from 'lucide-react';
@@ -19,7 +20,7 @@ interface CatchCardProps {
   item: CatchBatchItem;
 }
 
-export function CatchCard({ item }: CatchCardProps) {
+export const CatchCard = memo(function CatchCard({ item }: CatchCardProps) {
   const { locale, isRtl, t } = useLocale();
   const species = localizeSpecies(item.species, locale);
   const harborSource = localizeHarborSource(item.harborSource, locale);
@@ -30,7 +31,7 @@ export function CatchCard({ item }: CatchCardProps) {
     <Card className="group flex flex-col justify-between gap-0 overflow-hidden rounded-2xl border border-sand-200 bg-white p-0 ring-0 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
       <Link
         href={`/catch/${item.species.slug}`}
-        className="relative aspect-[16/10] overflow-hidden bg-ocean-900"
+        className="relative aspect-16/10 overflow-hidden bg-ocean-900"
       >
         <Image
           src={species.imageUrl}
@@ -39,12 +40,12 @@ export function CatchCard({ item }: CatchCardProps) {
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
           className="object-cover transition-transform duration-300 group-hover:scale-105"
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-ocean-950/60 to-transparent" />
-        <div className="absolute start-3 top-3 flex flex-wrap gap-1.5">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-ocean-950/60 to-transparent" />
+        <div className="absolute inset-s-3 top-3 flex flex-wrap gap-1.5">
           <Badge variant="ocean">{species.localName}</Badge>
           {isLowStock && <Badge variant="coral">{t.catalog.lowStock}</Badge>}
         </div>
-        <div className="absolute bottom-3 end-3 rounded-lg bg-white/95 px-2.5 py-1 text-xs font-extrabold text-ocean-950 shadow-sm backdrop-blur-sm">
+        <div className="absolute bottom-3 inset-e-3 rounded-lg bg-white/95 px-2.5 py-1 text-xs font-extrabold text-ocean-950 shadow-sm backdrop-blur-sm">
           {formatPkrLocalized(item.pricePerKgPkr, locale)}
           <span className="font-normal text-ocean-700"> {t.catalog.perKg}</span>
         </div>
@@ -104,4 +105,4 @@ export function CatchCard({ item }: CatchCardProps) {
       </CardFooter>
     </Card>
   );
-}
+});

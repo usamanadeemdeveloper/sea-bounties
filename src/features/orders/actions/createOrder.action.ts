@@ -2,15 +2,12 @@
 
 import { z } from 'zod';
 import { headers } from 'next/headers';
-import { updateTag } from 'next/cache';
 import { after } from 'next/server';
 import { createOrderSchema } from '../schemas/order.schema';
-import { executeAtomicOrder } from '../repositories/order.repository';
-import { DAILY_CATCH_CACHE_TAG } from '@/features/catalog/repositories/catalog.repository';
+import { createOrderFromCheckout } from '../services/orderCreation.service';
 import { checkCheckoutRateLimit } from '@/lib/security/rateLimit';
 import { verifySignedFormToken, verifyTurnstileToken } from '@/lib/security/botVerification';
 import { isIpBlocked, recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
-import { dispatchProactiveCatchAlerts } from '@/features/notifications/services/proactiveAlerts.service';
 import type { OrderActionState } from '../types/order.types';
 
 export async function createOrderAction(
@@ -108,29 +105,5 @@ export async function createOrderAction(
     };
   }
 
-  const result = await executeAtomicOrder(validation.data);
-  if (result.error || !result.data) {
-    return {
-      status: 'error',
-      code: result.code ?? 'DATABASE_ERROR',
-      message: result.error ?? 'Order failed.',
-    };
-  }
-
-  updateTag(DAILY_CATCH_CACHE_TAG);
-
-  const orderedBatchIds = [...new Set(validation.data.items.map((item) => item.batchId))];
-  after(async () => {
-    await dispatchProactiveCatchAlerts({
-      trigger: 'low_stock_order',
-      batchIds: orderedBatchIds,
-    });
-  });
-
-  return {
-    status: 'success',
-    orderCode: result.data.orderCode,
-    totalPkr: result.data.totalPkr,
-    message: 'Order confirmed!',
-  };
+  return createOrderFromCheckout(validation.data);
 }

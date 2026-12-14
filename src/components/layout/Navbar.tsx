@@ -14,6 +14,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 const LOCALE_OPTIONS: { value: Locale; label: string }[] = [
   { value: 'en', label: 'EN' },
@@ -30,6 +31,7 @@ export function Navbar() {
     { href: '/#todays-catch', label: t.nav.todaysCatch },
     { href: '/#how-it-works', label: t.nav.boatToDoor },
     { href: '/#delivery-zones', label: t.nav.karachiZones },
+    { href: '/my-orders', label: t.nav.myOrders },
     { href: '/admin', label: t.nav.harborAdmin },
   ];
 
@@ -74,25 +76,28 @@ export function Navbar() {
                     {link.label}
                   </Link>
                 ))}
-                <div className="mt-3 grid grid-cols-3 gap-1 rounded-xl border border-sand-200 bg-white p-1">
+                <ToggleGroup
+                  value={[locale]}
+                  onValueChange={(values) => {
+                    const next = values[0] as Locale | undefined;
+                    if (next) {
+                      setLocale(next);
+                      setMobileMenuOpen(false);
+                    }
+                  }}
+                  spacing={1}
+                  className="mt-3 grid w-full grid-cols-3 rounded-xl border border-sand-200 bg-white p-1"
+                >
                   {LOCALE_OPTIONS.map((opt) => (
-                    <button
+                    <ToggleGroupItem
                       key={opt.value}
-                      type="button"
-                      onClick={() => {
-                        setLocale(opt.value);
-                        setMobileMenuOpen(false);
-                      }}
-                      className={`cursor-pointer rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
-                        locale === opt.value
-                          ? 'bg-ocean-900 text-white shadow-sm'
-                          : 'text-ocean-900 hover:bg-sand-50'
-                      }`}
+                      value={opt.value}
+                      className="h-8 cursor-pointer rounded-lg px-2 text-xs font-bold text-ocean-900 hover:bg-sand-50 aria-pressed:bg-ocean-900 aria-pressed:text-white aria-pressed:shadow-sm aria-pressed:hover:bg-ocean-900"
                     >
                       {opt.label}
-                    </button>
+                    </ToggleGroupItem>
                   ))}
-                </div>
+                </ToggleGroup>
               </nav>
             </SheetContent>
           </Sheet>
@@ -125,26 +130,26 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <div
-            role="group"
+          <ToggleGroup
+            value={[locale]}
+            onValueChange={(values) => {
+              const next = values[0] as Locale | undefined;
+              if (next) setLocale(next);
+            }}
             aria-label="Language"
-            className="hidden items-center rounded-xl border border-sand-200 bg-sand-50 p-0.5 sm:inline-flex"
+            spacing={0.5}
+            className="hidden rounded-xl border border-sand-200 bg-sand-50 p-0.5 sm:inline-flex"
           >
             {LOCALE_OPTIONS.map((opt) => (
-              <button
+              <ToggleGroupItem
                 key={opt.value}
-                type="button"
-                onClick={() => setLocale(opt.value)}
-                className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
-                  locale === opt.value
-                    ? 'bg-ocean-900 text-white shadow-sm'
-                    : 'text-ocean-900/75 hover:text-ocean-950'
-                }`}
+                value={opt.value}
+                className="h-7 cursor-pointer rounded-lg px-2.5 text-xs font-bold text-ocean-900/75 hover:bg-sand-100 hover:text-ocean-950 aria-pressed:bg-ocean-900 aria-pressed:text-white aria-pressed:shadow-sm aria-pressed:hover:bg-ocean-900"
               >
                 {opt.label}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
 
           <Button
             type="button"

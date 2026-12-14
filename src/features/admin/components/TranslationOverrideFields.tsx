@@ -60,7 +60,7 @@ export function TranslationOverrideFields({
                     rows={2}
                     defaultValue={urDefault}
                     placeholder="Auto-filled on save"
-                    className="rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
+                    className="rounded-lg border-sand-200 bg-white text-base text-ocean-950 sm:text-xs"
                   />
                 ) : (
                   <Input
@@ -68,7 +68,7 @@ export function TranslationOverrideFields({
                     dir="rtl"
                     defaultValue={urDefault}
                     placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
+                    className="h-10 rounded-lg border-sand-200 bg-white text-base text-ocean-950 sm:h-9 sm:text-xs"
                   />
                 )}
               </div>
@@ -83,14 +83,14 @@ export function TranslationOverrideFields({
                     rows={2}
                     defaultValue={romanDefault}
                     placeholder="Auto-filled on save"
-                    className="rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
+                    className="rounded-lg border-sand-200 bg-white text-base text-ocean-950 sm:text-xs"
                   />
                 ) : (
                   <Input
                     name={`roman_${field.key}`}
                     defaultValue={romanDefault}
                     placeholder="Auto-filled on save"
-                    className="h-9 rounded-lg border-sand-200 bg-white text-xs text-ocean-950"
+                    className="h-10 rounded-lg border-sand-200 bg-white text-base text-ocean-950 sm:h-9 sm:text-xs"
                   />
                 )}
               </div>

@@ -233,3 +233,33 @@ sea-bounties/
   - Display banned & flagged IPs, strike counts, `banned_by` badge (`ai` / `system` / `admin`), AI ban reason, manual IP ban dialog, and 1-click **Unban**
   - Keep every `src/` file under the 400-line ESLint limit
 
+---
+
+## 8. Phase 10: Event-Driven Payment Verification & Ledger Reconciliation
+
+> **Core Architecture**: Treat customer screenshots as a **claim**, never as final proof. Vision AI extracts structured fields + confidence (`0`/`O` review support), while **deterministic server code** enforces fraud guardrails and performs **2-way event-driven matching** against an `incoming_payments` ledger populated by bank/wallet credit alert webhooks (zero polling).
+
+- [ ] **10.1 — Database Schema, Deduplication & Audit Trail (`supabase/migrations/0017_payment_verification_ledger.sql`)**:
+  - Extend `orders` with `payment_proof_hash TEXT`, `claimed_provider TEXT`, `claimed_transaction_id TEXT`, `claimed_amount_pkr INTEGER`, `claimed_receiver TEXT`, `claimed_paid_at TIMESTAMPTZ`
+  - Add `UNIQUE` partial index on `(claimed_provider, claimed_transaction_id)` (`WHERE claimed_transaction_id IS NOT NULL`) and index on `payment_proof_hash` so no screenshot or TID can ever be reused across orders
+  - Create `incoming_payments` table (`id`, `provider`, `amount_pkr`, `transaction_id`, `sender_name`, `sender_account`, `receiver_account`, `received_at`, `raw_source`, `matched_order_id REFERENCES orders(id)`) with `UNIQUE(provider, transaction_id)` for idempotent webhook ingestion
+  - Create `payment_verification_logs` table for immutable audit history (`order_id`, `actor`, `event_type`, `payload`, `created_at`)
+  - Register new tables & columns in `src/lib/supabase/database.types.ts`
+- [ ] **10.2 — Structured AI Extraction + Auto-Fill UX (`receipt.prompts.ts`, `PaymentInstructionsCard.tsx`)**:
+  - Upgrade `buildReceiptVerificationPrompt` to return `isReceipt`, `provider`, `detectedAmountPkr`, `transactionId`, `receiverAccount`, `receiverTitle`, `paidAt`, `confidence` (`high | medium | low`), and `summary`
+  - Compute SHA-256 hash of uploaded screenshot in `POST /api/orders/payment-proof` before saving; block/flag duplicate image hashes immediately
+  - Auto-fill extracted `TID`, `amount`, and `provider` in `PaymentInstructionsCard.tsx` (highlighting low-confidence fields) so customers confirm or fix typos (`0`/`O`, `1`/`I`) without manual typing by default
+- [ ] **10.3 — Deterministic Matching Engine (`src/features/orders/services/paymentMatcher.service.ts`)**:
+  - **Hard flag (`needs_review`)**: Duplicate SHA-256 hash, already-claimed `transaction_id`, amount mismatch (`!= totalPkr`), or clearly mismatched receiver (checked via last-4 digits OR normalized `accountTitle` so masked IBANs still pass)
+  - **Auto-match (`paid`)**: Matching `(transaction_id, amount_pkr)` exists in `incoming_payments` with `matched_order_id IS NULL` → atomically link ledger row + mark order `paid` + trigger push notification (`OrderLiveSync` updates `/orders/[code]` live)
+  - **Event wait (`ai_verified`)**: Claim & receiver checks pass, waiting for bank alert webhook
+- [ ] **10.4 — Inbound Bank/Wallet Alert Webhook (`POST /api/webhooks/incoming-payment`)**:
+  - Secured by `INCOMING_PAYMENT_WEBHOOK_SECRET` HMAC/header verification
+  - Per-provider email/alert parsers (Meezan, HBL, UBL, NayaPay, SadaPay, JazzCash, Easypaisa) + admin alert if an unknown format fails to parse
+  - Inserts into `incoming_payments` idempotently and immediately runs `matchPaymentForLedgerRow()` against waiting `orders` (`payment_status IN ('proof_submitted', 'ai_verified')`)
+- [ ] **10.5 — Admin Reconciliation View (`OrderDetailDialog.tsx`, `OrderManager.tsx`)**:
+  - Display extracted claim fields, confidence indicators, and matched/candidate `incoming_payments` rows beside the screenshot
+  - Highlight stale `ai_verified` orders (>30 mins without bank alert) and provide 1-click Confirm Paid / Reject Proof with audit logging
+- [ ] **10.6 — Future Gateway / Raast P2M Upgrade Path**:
+  - Plug PayFast / Safepay / Raast P2M dynamic order-reference webhooks into `incoming_payments` + `matchPaymentForLedgerRow()` to phase out screenshots completely
+

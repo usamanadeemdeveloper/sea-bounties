@@ -3,6 +3,7 @@ import { ForgotPasswordForm } from '@/features/admin/components/ForgotPasswordFo
 
 export const metadata: Metadata = {
   title: 'Forgot Admin Password',
+  robots: { index: false, follow: false },
 };
 
 export default function AdminForgotPasswordPage() {

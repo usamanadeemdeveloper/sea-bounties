@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { ADMIN_PRIMARY_BTN_CLASS } from './AdminFormDialog';
 
 interface OrderDetailDialogProps {
   order: AdminOrderSummary | null;
@@ -51,10 +52,10 @@ export function OrderDetailDialog({
 
   return (
     <Dialog open={order !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl border border-sand-200 bg-white p-5 sm:max-w-lg">
+      <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-sand-200 bg-white p-0 sm:max-w-lg">
         {order && (
           <>
-            <DialogHeader>
+            <DialogHeader className="shrink-0 px-5 pt-5">
               <div className="flex flex-wrap items-center gap-2 pr-6">
                 <DialogTitle className="text-lg font-extrabold text-ocean-950">
                   {order.orderCode}
@@ -76,7 +77,7 @@ export function OrderDetailDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
               {/* Customer & Delivery Info */}
               <div className="space-y-2 rounded-xl border border-sand-200 bg-sand-50/70 p-3.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -163,7 +164,7 @@ export function OrderDetailDialog({
               <Separator className="bg-sand-100" />
 
               {/* Status Update Form */}
-              <form key={order.id} action={formAction} className="space-y-4">
+              <form id={`order-update-${order.id}`} key={order.id} action={formAction} className="space-y-4">
                 <input type="hidden" name="orderId" value={order.id} />
 
                 {state.status === "error" && state.message && (
@@ -182,7 +183,7 @@ export function OrderDetailDialog({
                       defaultValue={order.status}
                       items={ORDER_STATUS_OPTIONS}
                     >
-                      <SelectTrigger className="h-10 w-full rounded-xl border-sand-200 bg-white text-sm font-semibold text-ocean-950">
+                      <SelectTrigger className="h-11 w-full rounded-xl border-sand-200 bg-white text-base font-semibold text-ocean-950 sm:h-10 sm:text-sm">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -204,7 +205,7 @@ export function OrderDetailDialog({
                       defaultValue={order.paymentStatus}
                       items={PAYMENT_STATUS_OPTIONS}
                     >
-                      <SelectTrigger className="h-10 w-full rounded-xl border-sand-200 bg-white text-sm font-semibold text-ocean-950">
+                      <SelectTrigger className="h-11 w-full rounded-xl border-sand-200 bg-white text-base font-semibold text-ocean-950 sm:h-10 sm:text-sm">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -217,26 +218,27 @@ export function OrderDetailDialog({
                     </Select>
                   </div>
                 </div>
-
-                <DialogFooter className="-mx-5 -mb-5 mt-2 rounded-b-2xl border-t border-sand-200 bg-sand-50/80 px-5 py-3.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => onOpenChange(false)}
-                    className="w-full sm:w-auto"
-                  >
-                    Close
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={isPending}
-                    className="w-full sm:w-auto"
-                  >
-                    {isPending ? "Updating..." : "Save Order Update"}
-                  </Button>
-                </DialogFooter>
               </form>
             </div>
+
+            <DialogFooter className="m-0! shrink-0 flex-col! justify-end! gap-2! border-t border-sand-200 bg-sand-50/95 p-5! pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:flex-row!">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                className={ADMIN_PRIMARY_BTN_CLASS}
+              >
+                Close
+              </Button>
+              <Button
+                type="submit"
+                form={`order-update-${order.id}`}
+                disabled={isPending}
+                className={ADMIN_PRIMARY_BTN_CLASS}
+              >
+                {isPending ? 'Updating...' : 'Save Order Update'}
+              </Button>
+            </DialogFooter>
           </>
         )}
       </DialogContent>

@@ -12,14 +12,13 @@ import {
   getAllSpecies,
 } from '@/features/catalog/repositories/adminCatalog.repository';
 import { getAdminTeamMembers } from '@/features/admin/repositories/adminUsers.repository';
-import { getAdminSecurityOverview } from '@/features/admin/repositories/security.repository';
+import { getAdminSecurityOverview } from '@/features/admin/services/security.service';
 import { getRecentOrders } from '@/features/orders/repositories/order.repository';
 import { AdminDashboard } from '@/features/admin/components/AdminDashboard';
 
-export const dynamic = 'force-dynamic';
-
 export const metadata: Metadata = {
   title: 'Harbor Admin Console',
+  robots: { index: false, follow: false },
 };
 
 export default async function AdminPage() {

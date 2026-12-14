@@ -1,3 +1,5 @@
+import type { OrderStatus, PaymentStatus } from './shared';
+
 export interface CheckCheckoutRateLimitFn {
     Args: {
         p_rate_key: string;
@@ -18,6 +20,7 @@ export interface CreateOrderAtomicFn {
         p_payment_method: string;
         p_notes: string | null;
         p_items: unknown;
+        p_user_id?: string | null;
     };
     Returns: {
         order_id: string;
@@ -25,5 +28,17 @@ export interface CreateOrderAtomicFn {
         subtotal_pkr: number;
         delivery_fee_pkr: number;
         total_pkr: number;
+    }[];
+}
+
+export interface UpdateOrderStatusAtomicFn {
+    Args: {
+        p_order_id: string;
+        p_status: OrderStatus;
+        p_payment_status?: PaymentStatus | null;
+    };
+    Returns: {
+        order_code: string;
+        restocked: boolean;
     }[];
 }

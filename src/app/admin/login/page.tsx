@@ -1,10 +1,14 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { AdminLoginForm } from '@/features/admin/components/AdminLoginForm';
-
-export const dynamic = 'force-dynamic';
+import { getAdminLoginError } from '@/features/admin/lib/getAdminLoginError';
+import { isAdminUser } from '@/features/admin/lib/isAdminUser';
+import { getCurrentUser } from '@/features/auth/lib/getCurrentUser';
+import { getCustomerDisplayIdentity } from '@/features/auth/lib/phoneAuth';
 
 export const metadata: Metadata = {
   title: 'Harbor Admin Sign In',
+  robots: { index: false, follow: false },
 };
 
 interface AdminLoginPageProps {
@@ -12,16 +16,17 @@ interface AdminLoginPageProps {
 }
 
 export default async function AdminLoginPage({ searchParams }: AdminLoginPageProps) {
-  const params = await searchParams;
-  let initialError: string | undefined;
+  const [params, user] = await Promise.all([searchParams, getCurrentUser()]);
 
-  if (params.error === 'not_admin') {
-    initialError = params.email
-      ? `${params.email} does not have Harbor Admin access. Ask an existing admin to grant access.`
-      : 'Your Google account does not have Harbor Admin access.';
-  } else if (params.error === 'oauth_failed') {
-    initialError = 'Google sign-in could not be completed. Please try again.';
+  if (user && isAdminUser(user)) {
+    redirect('/admin');
   }
+
+  const initialError = getAdminLoginError({
+    error: params.error,
+    email: params.email,
+    signedInCustomerLabel: user ? getCustomerDisplayIdentity(user).label : undefined,
+  });
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">

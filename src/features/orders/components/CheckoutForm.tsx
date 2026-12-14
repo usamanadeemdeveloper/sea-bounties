@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { AlertCircle } from 'lucide-react';
 import type {
@@ -29,6 +30,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { TurnstileWidget } from '@/components/security/TurnstileWidget';
+import { useLiveStockSnapshot } from '@/features/catalog/hooks/useLiveStock';
+import type { CustomerOrderDefaults } from '../types/order.types';
 
 interface CheckoutFormProps {
   zones: DeliveryZone[];
@@ -36,6 +39,7 @@ interface CheckoutFormProps {
   paymentMethods: PaymentMethodOption[];
   isStoreOpen?: boolean;
   formToken?: string;
+  defaults?: Partial<CustomerOrderDefaults>;
 }
 
 export function CheckoutForm({
@@ -44,11 +48,22 @@ export function CheckoutForm({
   paymentMethods,
   isStoreOpen = true,
   formToken,
+  defaults,
 }: CheckoutFormProps) {
   const { locale, t } = useLocale();
-  const localizedZones = zones.map((zone) => localizeDeliveryZone(zone, locale));
-  const localizedSlots = slots.map((slot) => localizeDeliverySlot(slot, locale));
-  const localizedPayments = paymentMethods.map((pm) => localizePaymentMethod(pm, locale));
+
+  const localizedZones = useMemo(
+    () => zones.map((zone) => localizeDeliveryZone(zone, locale)),
+    [zones, locale]
+  );
+  const localizedSlots = useMemo(
+    () => slots.map((slot) => localizeDeliverySlot(slot, locale)),
+    [slots, locale]
+  );
+  const localizedPayments = useMemo(
+    () => paymentMethods.map((pm) => localizePaymentMethod(pm, locale)),
+    [paymentMethods, locale]
+  );
 
   const {
     items,
@@ -63,7 +78,20 @@ export function CheckoutForm({
     state,
     formAction,
     isPending,
-  } = useCheckoutForm(localizedZones);
+  } = useCheckoutForm(localizedZones, defaults?.deliveryZoneId);
+
+  const { stockById, isStoreOpen: liveStoreOpen } = useLiveStockSnapshot();
+  const effectiveStoreOpen = liveStoreOpen ?? isStoreOpen;
+
+  const stockConflicts = useMemo(() => {
+    if (!stockById) return [];
+    return items.filter((item) => {
+      const live = stockById[item.batchId];
+      if (!live) return false;
+      return !live.isActive || live.remainingGrams < item.weightGrams;
+    });
+  }, [stockById, items]);
+  const hasStockConflict = stockConflicts.length > 0;
 
   if (items.length === 0) {
     return (
@@ -111,6 +139,7 @@ export function CheckoutForm({
                   id="customerName"
                   name="customerName"
                   required
+                  defaultValue={defaults?.customerName ?? ''}
                   placeholder={t.checkout.fullNamePlaceholder}
                   className="h-10 rounded-xl border-sand-200 bg-white px-3.5 text-sm"
                 />
@@ -127,6 +156,7 @@ export function CheckoutForm({
                   id="customerPhone"
                   name="customerPhone"
                   required
+                  defaultValue={defaults?.customerPhone ?? ''}
                   placeholder="03001234567"
                   dir="ltr"
                   className="h-10 rounded-xl border-sand-200 bg-white px-3.5 text-sm"
@@ -175,6 +205,7 @@ export function CheckoutForm({
                 name="deliveryAddress"
                 rows={2}
                 required
+                defaultValue={defaults?.deliveryAddress ?? ''}
                 placeholder={t.checkout.addressPlaceholder}
                 className="rounded-xl border-sand-200 bg-white px-3.5 py-2.5 text-sm"
               />
@@ -253,7 +284,20 @@ export function CheckoutForm({
               />
             </div>
 
-            {!isStoreOpen && (
+            {hasStockConflict && (
+              <Alert
+                variant="destructive"
+                className="rounded-xl border-coral-500/30 bg-coral-500/10 text-coral-600"
+              >
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-sm font-medium text-coral-600">
+                  Stock changed for{' '}
+                  {stockConflicts.map((c) => c.speciesName).join(', ')} while you were checking out. Please adjust your basket before confirming.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {!effectiveStoreOpen && (
               <Alert
                 variant="destructive"
                 className="rounded-xl border-coral-500/30 bg-coral-500/10 text-coral-600"
@@ -271,10 +315,10 @@ export function CheckoutForm({
               type="submit"
               variant="secondary"
               size="lg"
-              disabled={isPending || !isStoreOpen}
+              disabled={isPending || !effectiveStoreOpen || hasStockConflict}
               className="w-full"
             >
-              {!isStoreOpen
+              {!effectiveStoreOpen
                 ? t.checkout.storeClosedBtn
                 : isPending
                   ? t.checkout.reservingBtn

@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { Expand, X } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 interface ImageLightboxProps {
@@ -69,14 +71,23 @@ export function ImageLightbox({
         >
           <DialogTitle className="sr-only">{alt}</DialogTitle>
           <div className="relative overflow-hidden rounded-2xl bg-ocean-950 ring-1 ring-white/15">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close full screen preview"
-              className="absolute top-3 right-3 z-10 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-ocean-950/80 text-white backdrop-blur-sm transition-colors hover:bg-ocean-900"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setOpen(false)}
+                    aria-label="Close full screen preview"
+                    className="absolute top-3 right-3 z-10 rounded-full bg-ocean-950/80 text-white backdrop-blur-sm hover:bg-ocean-900 hover:text-white"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                }
+              />
+              <TooltipContent>Close</TooltipContent>
+            </Tooltip>
             <div className="relative h-[75dvh] w-full sm:h-[82dvh]">
               <Image
                 src={src}

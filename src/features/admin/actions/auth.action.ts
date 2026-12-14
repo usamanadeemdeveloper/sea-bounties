@@ -3,12 +3,11 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { ensureOwnerAdminMetadata, isDefaultOwnerEmail } from '@/lib/supabase/admin';
-import { checkAdminLoginRateLimit } from '@/lib/security/rateLimit';
 import { verifyTurnstileToken } from '@/lib/security/botVerification';
 import { recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
+import { checkAdminLoginRateLimit } from '@/lib/security/rateLimit';
 import { adminLoginSchema, type AdminActionState } from '../schemas/admin.schema';
+import { authenticateAdmin, signOutAdmin } from '../services/adminAuth.service';
 
 export async function loginAdminAction(
   _prevState: AdminActionState,
@@ -51,50 +50,15 @@ export async function loginAdminAction(
     return { status: 'error', message: 'Enter a valid admin email and password.' };
   }
 
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) {
-    redirect('/admin');
-  }
-
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: parsed.data.email,
-    password: parsed.data.password,
-  });
-
-  if (error || !data.user) {
-    return { status: 'error', message: 'Invalid admin credentials.' };
-  }
-
-  const isOwner = isDefaultOwnerEmail(data.user.email);
-  let isAdmin = data.user.app_metadata?.role === 'admin';
-
-  if (isOwner && !isAdmin) {
-    const promoted = await ensureOwnerAdminMetadata(
-      data.user.id,
-      data.user.email,
-      data.user.app_metadata
-    );
-    if (promoted) {
-      await supabase.auth.refreshSession();
-      isAdmin = true;
-    }
-  }
-
-  if (!isAdmin && !isOwner) {
-    await supabase.auth.signOut();
-    return {
-      status: 'error',
-      message: 'This account does not have Harbor Admin access.',
-    };
+  const result = await authenticateAdmin(parsed.data);
+  if (!result.ok) {
+    return result.state;
   }
 
   redirect('/admin');
 }
 
 export async function logoutAdminAction(): Promise<void> {
-  const supabase = await createSupabaseServerClient();
-  if (supabase) {
-    await supabase.auth.signOut();
-  }
+  await signOutAdmin();
   redirect('/admin/login');
 }

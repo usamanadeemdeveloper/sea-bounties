@@ -10,13 +10,18 @@ import type { OrderActionState } from '../types/order.types';
 
 const INITIAL_STATE: OrderActionState = { status: 'idle' };
 
-export function useCheckoutForm(zones: DeliveryZone[]) {
+export function useCheckoutForm(zones: DeliveryZone[], initialZoneId?: string) {
   const router = useRouter();
   const { items, subtotalPkr, clearCart } = useCart();
 
   const [state, formAction, isPending] = useActionState(createOrderAction, INITIAL_STATE);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const [selectedZoneId, setSelectedZoneId] = useState<string>(zones[0]?.id ?? '');
+  const [selectedZoneId, setSelectedZoneId] = useState<string>(() => {
+    if (initialZoneId && zones.some((z) => z.id === initialZoneId)) {
+      return initialZoneId;
+    }
+    return zones[0]?.id ?? '';
+  });
 
   const selectedZone = useMemo(
     () => zones.find((z) => z.id === selectedZoneId) ?? null,
@@ -44,11 +49,10 @@ export function useCheckoutForm(zones: DeliveryZone[]) {
 
   useEffect(() => {
     if (state.status === 'success' && state.orderCode) {
-      const confirmedTotal = state.totalPkr && state.totalPkr > 0 ? state.totalPkr : totalPkr;
       clearCart();
-      router.push(`/orders/${state.orderCode}?total=${confirmedTotal}`);
+      router.push(`/orders/${state.orderCode}`);
     }
-  }, [state.status, state.orderCode, state.totalPkr, totalPkr, clearCart, router]);
+  }, [state.status, state.orderCode, clearCart, router]);
 
   return {
     items,

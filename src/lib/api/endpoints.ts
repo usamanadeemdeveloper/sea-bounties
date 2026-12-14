@@ -5,8 +5,12 @@ export const API_ENDPOINTS = {
     voice: '/api/ai/voice',
     proactiveAlerts: '/api/ai/proactive-alerts',
   },
+  catalog: {
+    stock: '/api/catalog/stock',
+  },
   orders: {
     paymentProof: '/api/orders/payment-proof',
+    status: (code: string) => `/api/orders/${encodeURIComponent(code)}/status`,
   },
   push: {
     subscribe: '/api/push/subscribe',

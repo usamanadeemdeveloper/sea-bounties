@@ -5,6 +5,7 @@ export interface OrdersTable {
         id: string;
         order_code: string;
         idempotency_key: string;
+        user_id: string | null;
         customer_name: string;
         customer_phone: string;
         delivery_zone_id: string;

@@ -1,16 +1,17 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { LOCALE_COOKIE_NAME, normalizeLocale, translations, type Locale } from './translations';
 
-export async function getServerLocale(): Promise<Locale> {
+export const getServerLocale = cache(async (): Promise<Locale> => {
   const cookieStore = await cookies();
   return normalizeLocale(cookieStore.get(LOCALE_COOKIE_NAME)?.value);
-}
+});
 
-export async function getServerTranslations() {
+export const getServerTranslations = cache(async () => {
   const locale = await getServerLocale();
   return {
     locale,
     isRtl: locale === 'ur',
     t: translations[locale],
   };
-}
+});

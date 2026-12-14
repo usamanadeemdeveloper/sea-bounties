@@ -13,6 +13,7 @@ export function Toaster({ ...props }: ToasterProps) {
   return (
     <Sonner
       theme="light"
+      closeButton
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4 text-ocean-600" />,

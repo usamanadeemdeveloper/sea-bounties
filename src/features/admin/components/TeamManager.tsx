@@ -1,95 +1,19 @@
 'use client';
 
 import { useRef } from 'react';
-import { Crown, ShieldCheck, UserPlus, UserX } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
 import type { AdminTeamMember } from '../types/team.types';
-import {
-  grantAdminByEmailAction,
-  toggleAdminRoleAction,
-} from '../actions/team.action';
+import { grantAdminByEmailAction } from '../actions/team.action';
 import { useAdminActionForm } from '../hooks/useAdminActionForm';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { TeamMemberList } from './TeamMemberList';
 
 interface TeamManagerProps {
   members: AdminTeamMember[];
   currentUserId?: string;
-}
-
-function TeamRoleBadge({ member, isSelf }: { member: AdminTeamMember; isSelf: boolean }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {member.isOwner ? (
-        <Badge variant="ocean" className="gap-1">
-          <Crown className="h-3 w-3" />
-          Default Owner
-        </Badge>
-      ) : member.isAdmin ? (
-        <Badge variant="ocean" className="gap-1">
-          <ShieldCheck className="h-3 w-3" />
-          Harbor Admin
-        </Badge>
-      ) : (
-        <Badge variant="sand">Standard User</Badge>
-      )}
-      {isSelf && <Badge variant="sand">You</Badge>}
-    </div>
-  );
-}
-
-function TeamToggleButton({
-  member,
-  currentUserId,
-  fullWidth = false,
-}: {
-  member: AdminTeamMember;
-  currentUserId?: string;
-  fullWidth?: boolean;
-}) {
-  const { formAction, isPending } = useAdminActionForm(toggleAdminRoleAction);
-  const isSelf = Boolean(currentUserId && member.id === currentUserId);
-  const canToggle = !member.isOwner && !isSelf;
-
-  if (!canToggle) {
-    return <span className="text-xs text-ocean-900/50">—</span>;
-  }
-
-  return (
-    <form action={formAction} className={fullWidth ? 'w-full' : 'inline-block'}>
-      <input type="hidden" name="userId" value={member.id} />
-      <input type="hidden" name="makeAdmin" value={member.isAdmin ? 'false' : 'true'} />
-      <Button
-        type="submit"
-        size="sm"
-        variant={member.isAdmin ? 'outline' : 'default'}
-        disabled={isPending}
-        className={fullWidth ? 'w-full' : undefined}
-      >
-        {member.isAdmin ? (
-          <>
-            <UserX className="h-3.5 w-3.5" />
-            {isPending ? 'Updating...' : 'Revoke Admin'}
-          </>
-        ) : (
-          <>
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {isPending ? 'Updating...' : 'Make Admin'}
-          </>
-        )}
-      </Button>
-    </form>
-  );
 }
 
 export function TeamManager({ members, currentUserId }: TeamManagerProps) {
@@ -140,83 +64,7 @@ export function TeamManager({ members, currentUserId }: TeamManagerProps) {
         <h2 className="text-xs font-bold uppercase tracking-wider text-ocean-900/70">
           Supabase Auth Users ({members.length})
         </h2>
-        {members.length === 0 ? (
-          <Card className="rounded-2xl border border-sand-200 bg-white p-6 text-center shadow-sm">
-            <p className="text-sm text-ocean-900/65">
-              No users found yet. Sign in with Google or add a teammate above.
-            </p>
-          </Card>
-        ) : (
-          <>
-            <div className="space-y-3 md:hidden">
-              {members.map((member) => {
-                const isSelf = Boolean(currentUserId && member.id === currentUserId);
-                return (
-                  <Card
-                    key={member.id}
-                    className="rounded-2xl border border-sand-200 bg-white shadow-sm"
-                  >
-                    <CardContent className="space-y-3 p-4">
-                      <div className="space-y-1">
-                        <p className="truncate text-sm font-bold text-ocean-950">
-                          {member.fullName ?? member.email}
-                        </p>
-                        <p className="truncate text-xs text-ocean-900/70">
-                          {member.email} · via {member.provider}
-                        </p>
-                        <TeamRoleBadge member={member} isSelf={isSelf} />
-                      </div>
-                      <TeamToggleButton
-                        member={member}
-                        currentUserId={currentUserId}
-                        fullWidth
-                      />
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-
-            <Card className="hidden overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm md:block">
-              <Table containerClassName="max-h-[290px] overflow-y-auto">
-                <TableHeader className="sticky top-0 z-10 bg-sand-50 [&_th]:border-b [&_th]:border-sand-200 [&_th]:bg-sand-50">
-                  <TableRow className="border-sand-200 hover:bg-transparent">
-                    <TableHead className="px-4 text-xs font-bold text-ocean-900">Member</TableHead>
-                    <TableHead className="text-xs font-bold text-ocean-900">Role</TableHead>
-                    <TableHead className="text-xs font-bold text-ocean-900">Provider</TableHead>
-                    <TableHead className="px-4 text-right text-xs font-bold text-ocean-900">
-                      Action
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {members.map((member) => {
-                    const isSelf = Boolean(currentUserId && member.id === currentUserId);
-                    return (
-                      <TableRow key={member.id} className="border-sand-100">
-                        <TableCell className="px-4">
-                          <div className="font-semibold text-ocean-950">
-                            {member.fullName ?? member.email}
-                          </div>
-                          <div className="text-xs text-ocean-900/65">{member.email}</div>
-                        </TableCell>
-                        <TableCell>
-                          <TeamRoleBadge member={member} isSelf={isSelf} />
-                        </TableCell>
-                        <TableCell className="text-xs capitalize text-ocean-900/75">
-                          {member.provider}
-                        </TableCell>
-                        <TableCell className="px-4 text-right">
-                          <TeamToggleButton member={member} currentUserId={currentUserId} />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </Card>
-          </>
-        )}
+        <TeamMemberList members={members} currentUserId={currentUserId} />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { ResetPasswordForm } from '@/features/admin/components/ResetPasswordForm
 
 export const metadata: Metadata = {
   title: 'Set Admin Password',
+  robots: { index: false, follow: false },
 };
 
 export default function AdminResetPasswordPage() {

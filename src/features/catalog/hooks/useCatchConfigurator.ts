@@ -23,12 +23,20 @@ export function useCatchConfigurator(item: CatchBatchItem) {
   const [selectedCut, setSelectedCut] = useState<CutOption | null>(defaultCut);
   const [justAdded, setJustAdded] = useState(false);
 
+  const effectiveWeightGrams = useMemo(() => {
+    if (weightPresets.includes(selectedWeightGrams)) {
+      return selectedWeightGrams;
+    }
+    return weightPresets[weightPresets.length - 1] ?? item.minOrderGrams;
+  }, [weightPresets, selectedWeightGrams, item.minOrderGrams]);
+
   const linePricePkr = useMemo(() => {
     const cutFee = selectedCut?.feePerKgPkr ?? 0;
-    return calculateCatchLinePricePkr(item.pricePerKgPkr, cutFee, selectedWeightGrams);
-  }, [item.pricePerKgPkr, selectedCut, selectedWeightGrams]);
+    return calculateCatchLinePricePkr(item.pricePerKgPkr, cutFee, effectiveWeightGrams);
+  }, [item.pricePerKgPkr, selectedCut, effectiveWeightGrams]);
 
-  const isOutOfStock = item.remainingGrams < item.minOrderGrams;
+  const isOutOfStock =
+    item.remainingGrams < item.minOrderGrams || effectiveWeightGrams > item.remainingGrams;
 
   function handleSelectCut(cutId: string) {
     const match = item.allowedCuts.find((c) => c.id === cutId) ?? null;
@@ -45,7 +53,7 @@ export function useCatchConfigurator(item: CatchBatchItem) {
       imageUrl: item.species.imageUrl,
       cutOptionId: selectedCut.id,
       cutLabel: selectedCut.label,
-      weightGrams: selectedWeightGrams,
+      weightGrams: effectiveWeightGrams,
       pricePerKgPkr: item.pricePerKgPkr,
       cutFeePerKgPkr: selectedCut.feePerKgPkr,
       maxAvailableGrams: item.remainingGrams,
@@ -58,7 +66,7 @@ export function useCatchConfigurator(item: CatchBatchItem) {
 
   return {
     weightPresets,
-    selectedWeightGrams,
+    selectedWeightGrams: effectiveWeightGrams,
     setSelectedWeightGrams,
     selectedCut,
     handleSelectCut,

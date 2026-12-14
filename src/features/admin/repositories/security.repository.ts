@@ -1,55 +1,40 @@
-import { createSupabaseAdminClient } from '@/lib/supabase/admin';
-import type { IpBanActor } from '@/lib/supabase/database.types';
+import { toAppError } from '@/lib/errors/appError';
+import { getSupabaseClient, updateWhere, upsertRow } from '@/lib/supabase/query';
+import type { BlockedIpEntry, RateLimitWatchEntry } from '../types/security.types';
+import { SECURITY_TABLES } from './security.queries';
 
-export interface BlockedIpEntry {
-  ipAddress: string;
-  reason: string;
-  bannedBy: IpBanActor;
-  strikes: number;
-  isActive: boolean;
-  bannedAt: string;
-  expiresAt: string | null;
-}
-
-export interface RateLimitWatchEntry {
-  rateKey: string;
-  ipAddress: string;
-  scope: string;
-  attemptCount: number;
-  strikeCount: number;
-  lastBlockedAt: string | null;
-  updatedAt: string;
-}
-
-export interface AdminSecurityOverview {
+export async function getSecurityRecords(): Promise<{
   blockedIps: BlockedIpEntry[];
   flaggedIps: RateLimitWatchEntry[];
-  activeBansCount: number;
-}
-
-export async function getAdminSecurityOverview(): Promise<AdminSecurityOverview> {
-  const admin = createSupabaseAdminClient();
+}> {
+  const admin = await getSupabaseClient('admin');
   if (!admin) {
-    return { blockedIps: [], flaggedIps: [], activeBansCount: 0 };
+    return { blockedIps: [], flaggedIps: [] };
   }
 
   const [blockedRes, flaggedRes] = await Promise.all([
     admin
-      .from('blocked_ips')
-      .select('ip_address, reason, banned_by, strikes, is_active, banned_at, expires_at')
-      .order('banned_at', { ascending: false })
-      .limit(100),
+      .from(SECURITY_TABLES.blockedIps.table)
+      .select(SECURITY_TABLES.blockedIps.select)
+      .order(SECURITY_TABLES.blockedIps.orderBy, { ascending: false })
+      .limit(SECURITY_TABLES.blockedIps.limit),
     admin
-      .from('checkout_rate_limits')
-      .select('rate_key, ip_address, scope, attempt_count, strike_count, last_blocked_at, updated_at')
+      .from(SECURITY_TABLES.rateLimits.table)
+      .select(SECURITY_TABLES.rateLimits.select)
       .not('ip_address', 'is', null)
       .gt('strike_count', 0)
-      .order('strike_count', { ascending: false })
-      .order('updated_at', { ascending: false })
-      .limit(100),
+      .order(SECURITY_TABLES.rateLimits.orderBy, { ascending: false })
+      .order(SECURITY_TABLES.rateLimits.secondaryOrderBy, { ascending: false })
+      .limit(SECURITY_TABLES.rateLimits.limit),
   ]);
 
-  const nowMs = Date.now();
+  if (blockedRes.error) {
+    throw toAppError(blockedRes.error, 'getSecurityRecords:blockedIps');
+  }
+  if (flaggedRes.error) {
+    throw toAppError(flaggedRes.error, 'getSecurityRecords:flaggedIps');
+  }
+
   const blockedIps: BlockedIpEntry[] = (blockedRes.data ?? []).map((row) => ({
     ipAddress: row.ip_address,
     reason: row.reason,
@@ -59,12 +44,6 @@ export async function getAdminSecurityOverview(): Promise<AdminSecurityOverview>
     bannedAt: row.banned_at,
     expiresAt: row.expires_at,
   }));
-
-  const activeBansCount = blockedIps.filter(
-    (entry) =>
-      entry.isActive &&
-      (!entry.expiresAt || new Date(entry.expiresAt).getTime() > nowMs)
-  ).length;
 
   const flaggedIps: RateLimitWatchEntry[] = (flaggedRes.data ?? []).map((row) => ({
     rateKey: row.rate_key,
@@ -76,5 +55,61 @@ export async function getAdminSecurityOverview(): Promise<AdminSecurityOverview>
     updatedAt: row.updated_at,
   }));
 
-  return { blockedIps, flaggedIps, activeBansCount };
+  return { blockedIps, flaggedIps };
+}
+
+export async function upsertBlockedIpRecord({
+  ipAddress,
+  reason,
+  expiresAt,
+}: {
+  ipAddress: string;
+  reason: string;
+  expiresAt: string | null;
+}) {
+  const now = new Date().toISOString();
+  await upsertRow({
+    table: SECURITY_TABLES.blockedIps.table,
+    values: {
+      ip_address: ipAddress,
+      reason,
+      banned_by: 'admin',
+      strikes: 1,
+      is_active: true,
+      banned_at: now,
+      expires_at: expiresAt,
+      updated_at: now,
+    },
+    onConflict: 'ip_address',
+    client: 'server',
+    context: 'upsertBlockedIpRecord',
+  });
+}
+
+export async function unbanIpRecord(ipAddress: string) {
+  const now = new Date().toISOString();
+
+  await updateWhere({
+    table: SECURITY_TABLES.blockedIps.table,
+    values: {
+      is_active: false,
+      expires_at: now,
+      updated_at: now,
+    },
+    eq: { ip_address: ipAddress },
+    client: 'server',
+    context: 'unbanIpRecord:blockedIps',
+  });
+
+  await updateWhere({
+    table: SECURITY_TABLES.rateLimits.table,
+    values: {
+      strike_count: 0,
+      attempt_count: 0,
+      updated_at: now,
+    },
+    eq: { ip_address: ipAddress },
+    client: 'server',
+    context: 'unbanIpRecord:rateLimits',
+  });
 }

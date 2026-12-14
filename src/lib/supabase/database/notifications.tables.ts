@@ -3,6 +3,7 @@ import type { AlertType } from './shared';
 export interface PushSubscriptionsTable {
     Row: {
         id: string;
+        user_id: string | null;
         endpoint: string;
         p256dh: string;
         auth: string;
@@ -14,6 +15,7 @@ export interface PushSubscriptionsTable {
     };
     Insert: {
         id?: string;
+        user_id?: string | null;
         endpoint: string;
         p256dh: string;
         auth: string;
@@ -24,6 +26,7 @@ export interface PushSubscriptionsTable {
         updated_at?: string;
     };
     Update: {
+        user_id?: string | null;
         customer_phone?: string | null;
         favorite_species_ids?: string[];
         is_active?: boolean;

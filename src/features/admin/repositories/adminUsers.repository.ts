@@ -1,13 +1,10 @@
 import 'server-only';
-import {
-  createSupabaseAdminClient,
-  isDefaultOwnerEmail,
-} from '@/lib/supabase/admin';
+import { isDefaultOwnerEmail, listAdminAuthUsers } from '@/lib/supabase/query';
 import type { AdminTeamMember } from '../types/team.types';
 
 export async function getAdminTeamMembers(): Promise<AdminTeamMember[]> {
-  const adminClient = createSupabaseAdminClient();
-  if (!adminClient) {
+  const { configured, users } = await listAdminAuthUsers({ page: 1, perPage: 200 });
+  if (!configured) {
     return [
       {
         id: 'demo-owner',
@@ -22,16 +19,7 @@ export async function getAdminTeamMembers(): Promise<AdminTeamMember[]> {
     ];
   }
 
-  const { data, error } = await adminClient.auth.admin.listUsers({
-    page: 1,
-    perPage: 200,
-  });
-
-  if (error || !data?.users) {
-    return [];
-  }
-
-  const members: AdminTeamMember[] = data.users
+  const members: AdminTeamMember[] = users
     .filter((u) => Boolean(u.email))
     .map((u) => {
       const email = u.email ?? '';

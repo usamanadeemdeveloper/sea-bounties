@@ -8,8 +8,12 @@
   --color-ocean-950: #041827;
   --color-ocean-900: #082942;
   --color-ocean-800: #0d4166;
+  --color-ocean-700: #0e5a7b;
   --color-ocean-600: #0f7490;
   --color-ocean-500: #1496b5;
+  --color-ocean-400: #3eb2d0;
+  --color-ocean-300: #7ecae0;
+  --color-ocean-200: #b8e3ec;
   --color-ocean-100: #e0f4f8;
   --color-ocean-50: #f2fafc;
 
@@ -24,6 +28,8 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ocean-600) var(--color-sand-100);
     @apply font-sans;
   }
 
@@ -51,7 +57,28 @@
   }
 
   * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ocean-600) var(--color-sand-100);
     @apply border-border outline-ring/50;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-sand-100);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-ocean-600);
+    border-radius: 9999px;
+    border: 2px solid var(--color-sand-100);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-ocean-800);
   }
 }
 

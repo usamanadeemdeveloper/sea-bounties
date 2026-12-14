@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
@@ -16,16 +16,19 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { TurnstileWidget } from '@/components/security/TurnstileWidget';
+import { verifyAuthTurnstileAction } from '@/features/auth/actions/verifyTurnstile.action';
 
 export function ResetPasswordForm() {
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
 
@@ -41,6 +44,16 @@ export function ResetPasswordForm() {
 
     setIsPending(true);
     try {
+      const humanCheck = await verifyAuthTurnstileAction({
+        turnstileToken,
+        scope: 'admin_recovery',
+      });
+      if (!humanCheck.ok) {
+        setError(humanCheck.error ?? 'Please complete the human verification check.');
+        setIsPending(false);
+        return;
+      }
+
       const supabase = createSupabaseBrowserClient();
       const { error: updateError } = await supabase.auth.updateUser({ password });
 
@@ -133,6 +146,8 @@ export function ResetPasswordForm() {
                 className="h-10 rounded-xl border-sand-200 bg-white px-3.5 text-sm"
               />
             </div>
+
+            <TurnstileWidget onTokenChange={setTurnstileToken} />
 
             <Button type="submit" size="lg" disabled={isPending} className="w-full">
               {isPending ? 'Saving Password...' : 'Save Password & Continue'}
