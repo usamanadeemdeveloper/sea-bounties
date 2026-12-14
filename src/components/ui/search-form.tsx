@@ -84,6 +84,7 @@ export function SearchForm({
               className="absolute inset-s-1.5 top-1/2 h-7 w-7 -translate-y-1/2 text-ocean-900/55 hover:text-ocean-950"
             >
               <Search className="h-4 w-4" />
+              <span className="sr-only">{submitLabel}</span>
             </Button>
           }
         />
@@ -120,6 +121,7 @@ export function SearchForm({
                 className="absolute inset-e-2 top-1/2 -translate-y-1/2 rounded-full text-ocean-900/50 hover:text-ocean-950"
               >
                 <X className="h-3.5 w-3.5" />
+                <span className="sr-only">{clearLabel}</span>
               </Button>
             }
           />

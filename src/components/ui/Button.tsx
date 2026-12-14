@@ -9,7 +9,7 @@ const buttonVariants = cva(
       variant: {
         default: 'bg-ocean-800 text-white hover:bg-ocean-900',
         primary: 'bg-ocean-800 text-white hover:bg-ocean-900',
-        secondary: 'bg-coral-500 text-white hover:bg-coral-600',
+        secondary: 'bg-coral-600 text-white hover:bg-coral-600/90',
         outline:
           'border-sand-200 bg-white text-ocean-950 hover:bg-sand-100',
         ghost: 'text-ocean-900 hover:bg-sand-100',

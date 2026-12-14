@@ -38,7 +38,7 @@ export function HowItWorksSection({ t }: HowItWorksSectionProps) {
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ocean-900 text-white">
                       <Icon className="h-5 w-5" />
                     </span>
-                    <span className="text-xs font-extrabold text-ocean-900/35">
+                    <span className="text-xs font-extrabold text-ocean-900/70">
                       {step.number}
                     </span>
                   </div>

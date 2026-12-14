@@ -138,6 +138,7 @@ export function CategorizedCatchSection({
             onValueChange={handleCategoryChange}
             options={filterItems}
             placeholder={t.catalog.filterPlaceholder}
+            ariaLabel={t.catalog.filterPlaceholder}
             className="h-11 px-3.5 text-sm shadow-sm"
           />
         </div>
@@ -183,6 +184,7 @@ export function CategorizedCatchSection({
             value={sortBy}
             onValueChange={handleSortChange}
             options={sortItems}
+            ariaLabel={t.catalog.sortFeatured}
             className="shadow-sm sm:w-48"
           />
         </div>

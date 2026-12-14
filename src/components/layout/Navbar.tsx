@@ -50,6 +50,7 @@ export function Navbar() {
                   aria-label={t.nav.openMenu}
                 >
                   <Menu className="h-5 w-5 text-ocean-950" />
+                  <span className="sr-only">{t.nav.openMenu}</span>
                 </Button>
               }
             />

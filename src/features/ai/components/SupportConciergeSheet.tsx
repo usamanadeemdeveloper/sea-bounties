@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/sheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-export function SupportConciergeSheet() {
+export function SupportConciergeSheet({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const pathname = usePathname();
   const { isRtl, t } = useLocale();
   const {
@@ -47,6 +47,12 @@ export function SupportConciergeSheet() {
   });
 
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (defaultOpen) {
+      setOpen(true);
+    }
+  }, [defaultOpen, setOpen]);
 
   useEffect(() => {
     if (open) {

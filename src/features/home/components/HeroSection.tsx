@@ -33,7 +33,7 @@ export function HeroSection({
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
               href="#todays-catch"
-              className="inline-flex h-11 items-center justify-center rounded-xl bg-coral-500 px-6 text-sm font-bold text-white shadow-sm transition-colors hover:bg-coral-600"
+              className="inline-flex h-11 items-center justify-center rounded-xl bg-coral-600 px-6 text-sm font-bold text-white shadow-sm transition-colors hover:bg-coral-600/90"
             >
               {t.home.shopTodaysCatch}
             </Link>
