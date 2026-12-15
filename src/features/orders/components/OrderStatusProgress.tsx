@@ -37,6 +37,7 @@ export function OrderStatusProgress({
   ];
 
   const currentIndex = progressSteps.findIndex((s) => s.key === status);
+  const currentStep = currentIndex >= 0 ? progressSteps[currentIndex] : undefined;
 
   return (
     <div className="rounded-2xl border border-sand-200 bg-white p-4 shadow-sm sm:p-5">
@@ -103,11 +104,9 @@ export function OrderStatusProgress({
             })}
           </div>
 
-          {currentIndex >= 0 && (
+          {currentStep && (
             <div className="mt-3 flex items-center justify-between rounded-xl bg-ocean-50/70 px-3 py-2 text-xs sm:hidden">
-              <span className="font-bold text-ocean-950">
-                {progressSteps[currentIndex].label}
-              </span>
+              <span className="font-bold text-ocean-950">{currentStep.label}</span>
               <span className="font-semibold text-ocean-700">
                 {currentIndex + 1} / {progressSteps.length}
               </span>
