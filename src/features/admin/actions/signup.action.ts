@@ -1,26 +1,34 @@
 'use server';
 
 import { headers } from 'next/headers';
-import { verifyAuthTurnstileAction } from '@/features/auth/actions/verifyTurnstile.action';
+import { isCaptchaConfigured, isCaptchaError } from '@/features/auth/lib/captcha';
 import { getSiteUrl } from '@/lib/config/site';
+import { checkAdminLoginRateLimit } from '@/lib/security/rateLimit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { adminSignupSchema, type AdminActionState } from '../schemas/admin.schema';
 
 /**
  * Creates a normal (customer-level) account. It grants NO admin access: the owner
  * must approve the email from the Team section before it can open /admin.
- * Runs on the server so the Turnstile check is enforced before Supabase is called.
+ * Runs on the server; Supabase verifies the Turnstile token.
  */
 export async function signupAdminAction(
   _prevState: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
-  const humanCheck = await verifyAuthTurnstileAction({
-    turnstileToken: String(formData.get('turnstileToken') ?? ''),
-    scope: 'admin_recovery',
-  });
-  if (!humanCheck.ok) {
-    return { status: 'error', message: humanCheck.error ?? 'Human verification failed.' };
+  const reqHeaders = await headers();
+  const clientIp = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown-ip';
+  if (!(await checkAdminLoginRateLimit(clientIp))) {
+    return {
+      status: 'error',
+      message: 'Too many attempts. Please wait a few minutes before trying again.',
+    };
+  }
+
+  // Supabase verifies the single-use Turnstile token inside signUp.
+  const turnstileToken = String(formData.get('turnstileToken') ?? '').trim();
+  if (isCaptchaConfigured() && !turnstileToken) {
+    return { status: 'error', message: 'Please complete the human verification check.' };
   }
 
   const parsed = adminSignupSchema.safeParse({
@@ -40,17 +48,23 @@ export async function signupAdminAction(
     return { status: 'error', message: 'Authentication service is unavailable right now.' };
   }
 
-  const origin = (await headers()).get('origin') ?? getSiteUrl();
+  const origin = reqHeaders.get('origin') ?? getSiteUrl();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent('/admin/login')}`,
+      captchaToken: turnstileToken || undefined,
     },
   });
 
   if (error) {
-    return { status: 'error', message: error.message || 'Could not create the account.' };
+    return {
+      status: 'error',
+      message: isCaptchaError(error)
+        ? 'Please complete the human verification check.'
+        : error.message || 'Could not create the account.',
+    };
   }
 
   // If email confirmation is off, Supabase returns a live session. Never keep it here.

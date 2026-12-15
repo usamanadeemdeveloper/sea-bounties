@@ -159,7 +159,7 @@ export function AdminLoginForm({ initialError }: AdminLoginFormProps) {
             </p>
           </div>
 
-          <TurnstileWidget />
+          <TurnstileWidget resetSignal={state} />
 
           <Button type="submit" size="lg" disabled={isPending || googlePending} className="w-full">
             {isPending ? 'Verifying...' : 'Sign In to Harbor Admin'}

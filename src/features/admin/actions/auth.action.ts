@@ -3,7 +3,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
-import { verifyTurnstileToken } from '@/lib/security/botVerification';
+import { isCaptchaConfigured } from '@/features/auth/lib/captcha';
 import { recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
 import { checkAdminLoginRateLimit } from '@/lib/security/rateLimit';
 import { adminLoginSchema, type AdminActionState } from '../schemas/admin.schema';
@@ -24,17 +24,9 @@ export async function loginAdminAction(
     };
   }
 
-  const turnstileToken = String(formData.get('turnstileToken') ?? '');
-  const turnstile = await verifyTurnstileToken(turnstileToken, clientIp);
-  if (!turnstile.success) {
-    after(async () => {
-      await recordSecurityStrikeAndTriage({
-        ipAddress: clientIp,
-        scope: 'admin_login',
-        signal: 'turnstile_failed',
-        userAgent,
-      });
-    });
+  // Supabase verifies the single-use Turnstile token inside signInWithPassword.
+  const turnstileToken = String(formData.get('turnstileToken') ?? '').trim();
+  if (isCaptchaConfigured() && !turnstileToken) {
     return {
       status: 'error',
       message: 'Please complete the human verification check before signing in.',
@@ -50,8 +42,21 @@ export async function loginAdminAction(
     return { status: 'error', message: 'Enter a valid admin email and password.' };
   }
 
-  const result = await authenticateAdmin(parsed.data);
+  const result = await authenticateAdmin({
+    ...parsed.data,
+    captchaToken: turnstileToken || undefined,
+  });
   if (!result.ok) {
+    if (result.captchaFailed) {
+      after(async () => {
+        await recordSecurityStrikeAndTriage({
+          ipAddress: clientIp,
+          scope: 'admin_login',
+          signal: 'turnstile_failed',
+          userAgent,
+        });
+      });
+    }
     return result.state;
   }
 

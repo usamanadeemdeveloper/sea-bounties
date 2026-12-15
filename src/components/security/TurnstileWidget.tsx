@@ -17,15 +17,18 @@ declare global {
         }
       ) => string;
       remove: (widgetId: string) => void;
+      reset: (widgetId: string) => void;
     };
   }
 }
 
 interface TurnstileWidgetProps {
   onTokenChange?: (token: string) => void;
+  /** Change this value after each submit: tokens are single-use, so the widget fetches a fresh one. */
+  resetSignal?: unknown;
 }
 
-export function TurnstileWidget({ onTokenChange }: TurnstileWidgetProps = {}) {
+export function TurnstileWidget({ onTokenChange, resetSignal }: TurnstileWidgetProps = {}) {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -36,6 +39,19 @@ export function TurnstileWidget({ onTokenChange }: TurnstileWidgetProps = {}) {
   useEffect(() => {
     onTokenChangeRef.current = onTokenChange;
   }, [onTokenChange]);
+
+  const skipFirstResetRef = useRef(true);
+  useEffect(() => {
+    if (skipFirstResetRef.current) {
+      skipFirstResetRef.current = false;
+      return;
+    }
+    if (widgetIdRef.current && window.turnstile?.reset) {
+      window.turnstile.reset(widgetIdRef.current);
+      setToken('');
+      onTokenChangeRef.current?.('');
+    }
+  }, [resetSignal]);
 
   useEffect(() => {
     if (!siteKey || !scriptReady || !containerRef.current || !window.turnstile) {

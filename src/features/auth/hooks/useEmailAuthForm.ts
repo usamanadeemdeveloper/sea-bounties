@@ -4,7 +4,7 @@ import { type SubmitEvent, useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
-import { verifyAuthTurnstileAction } from '../actions/verifyTurnstile.action';
+import { isCaptchaConfigured, isCaptchaError } from '../lib/captcha';
 
 export type EmailAuthMode = 'signin' | 'signup' | 'magic' | 'reset';
 
@@ -22,6 +22,7 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
   const [turnstileToken, setTurnstileToken] = useState('');
   const [isPending, setIsPending] = useState(false);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [resetSignal, setResetSignal] = useState(0);
 
   const needsPassword = mode === 'signin' || mode === 'signup';
 
@@ -51,25 +52,27 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
         return;
       }
 
+      if (isCaptchaConfigured() && !turnstileToken) {
+        onError(t.auth.humanCheckError);
+        return;
+      }
+
+      // Supabase verifies this single-use token itself (Auth > Attack Protection).
+      const captchaToken = turnstileToken || undefined;
+      const authError = (error: { code?: string; message?: string }, fallback: string) =>
+        onError(isCaptchaError(error) ? t.auth.humanCheckError : error.message || fallback);
+
       setIsPending(true);
       try {
-        const humanCheck = await verifyAuthTurnstileAction({
-          turnstileToken,
-          scope: 'customer_auth',
-        });
-        if (!humanCheck.ok) {
-          onError(humanCheck.error ?? t.auth.humanCheckError);
-          return;
-        }
-
         const supabase = createSupabaseBrowserClient();
 
         if (mode === 'reset') {
           const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
             redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+            captchaToken,
           });
           if (error) {
-            onError(error.message || 'Could not send password reset email.');
+            authError(error, 'Could not send password reset email.');
             return;
           }
           setInfoMessage(
@@ -83,10 +86,11 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
             email: trimmedEmail,
             options: {
               emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+              captchaToken,
             },
           });
           if (error) {
-            onError(error.message || 'Could not send sign-in link.');
+            authError(error, 'Could not send sign-in link.');
             return;
           }
           setInfoMessage(`We sent a one-click sign-in link to ${trimmedEmail}.`);
@@ -99,10 +103,11 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
             password,
             options: {
               emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+              captchaToken,
             },
           });
           if (error) {
-            onError(error.message || 'Could not create your account.');
+            authError(error, 'Could not create your account.');
             return;
           }
           if (!data.session) {
@@ -119,9 +124,10 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
         const { error } = await supabase.auth.signInWithPassword({
           email: trimmedEmail,
           password,
+          options: { captchaToken },
         });
         if (error) {
-          onError(error.message || 'Invalid email or password.');
+          authError(error, 'Invalid email or password.');
           return;
         }
 
@@ -131,6 +137,7 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
         onError(t.auth.serviceUnavailableError);
       } finally {
         setIsPending(false);
+        setResetSignal((n) => n + 1);
       }
     },
     [email, mode, needsPassword, onError, password, router, safeNext, t.auth, turnstileToken]
@@ -146,6 +153,7 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
     isPending,
     infoMessage,
     needsPassword,
+    resetSignal,
     switchMode,
     handleSubmit,
   };

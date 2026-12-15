@@ -26,6 +26,7 @@ export function EmailAuthForm({ safeNext, onError }: EmailAuthFormProps) {
     isPending,
     infoMessage,
     needsPassword,
+    resetSignal,
     switchMode,
     handleSubmit,
   } = useEmailAuthForm({ safeNext, onError });
@@ -86,7 +87,7 @@ export function EmailAuthForm({ safeNext, onError }: EmailAuthFormProps) {
         </div>
       )}
 
-      <TurnstileWidget onTokenChange={setTurnstileToken} />
+      <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={resetSignal} />
 
       <Button type="submit" size="lg" disabled={isPending} className="w-full">
         <Mail className="h-4 w-4" />

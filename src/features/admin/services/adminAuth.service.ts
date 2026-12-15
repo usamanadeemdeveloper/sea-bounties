@@ -1,3 +1,4 @@
+import { isCaptchaError } from '@/features/auth/lib/captcha';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ensureOwnerAdminMetadata, isDefaultOwnerEmail } from '@/lib/supabase/admin';
 import type { AdminActionState } from '../schemas/admin.schema';
@@ -5,7 +6,8 @@ import type { AdminActionState } from '../schemas/admin.schema';
 export async function authenticateAdmin(credentials: {
   email: string;
   password: string;
-}): Promise<{ ok: true } | { ok: false; state: AdminActionState }> {
+  captchaToken?: string;
+}): Promise<{ ok: true } | { ok: false; state: AdminActionState; captchaFailed?: boolean }> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return { ok: true };
@@ -14,7 +16,19 @@ export async function authenticateAdmin(credentials: {
   const { data, error } = await supabase.auth.signInWithPassword({
     email: credentials.email,
     password: credentials.password,
+    options: { captchaToken: credentials.captchaToken },
   });
+
+  if (isCaptchaError(error)) {
+    return {
+      ok: false,
+      captchaFailed: true,
+      state: {
+        status: 'error',
+        message: 'Please complete the human verification check before signing in.',
+      },
+    };
+  }
 
   if (error || !data.user) {
     return {

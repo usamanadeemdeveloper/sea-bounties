@@ -116,7 +116,7 @@ export function AdminSignupForm() {
               />
             </div>
 
-            <TurnstileWidget />
+            <TurnstileWidget resetSignal={state} />
 
             <Button type="submit" size="lg" disabled={isPending} className="w-full">
               {isPending ? 'Creating account...' : 'Create Account'}

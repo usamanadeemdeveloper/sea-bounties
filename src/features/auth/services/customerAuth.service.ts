@@ -86,13 +86,25 @@ export async function registerCustomerWithPhonePassword(input: {
     return { ok: false, error: createError.message || 'Could not create your account.' };
   }
 
-  const { error: signInError } = await serverClient.auth.signInWithPassword({
+  // The Turnstile token was already consumed by our own check, and Supabase CAPTCHA would
+  // reject a reused token on a password sign-in. Mint a one-time login for the account we
+  // just created instead; verifyOtp is not CAPTCHA-protected.
+  const { data: linkData, error: linkError } = await adminClient.auth.admin.generateLink({
+    type: 'magiclink',
     email: syntheticEmail,
-    password: input.password,
+  });
+  const tokenHash = linkData?.properties?.hashed_token;
+  if (linkError || !tokenHash) {
+    return { ok: false, error: 'Account created. Please sign in with your mobile number and password.' };
+  }
+
+  const { error: signInError } = await serverClient.auth.verifyOtp({
+    type: 'magiclink',
+    token_hash: tokenHash,
   });
 
   if (signInError) {
-    return { ok: false, error: signInError.message || 'Account created, please sign in.' };
+    return { ok: false, error: 'Account created. Please sign in with your mobile number and password.' };
   }
 
   return { ok: true };

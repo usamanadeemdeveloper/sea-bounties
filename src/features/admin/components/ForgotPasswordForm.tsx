@@ -16,12 +16,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { TurnstileWidget } from '@/components/security/TurnstileWidget';
-import { verifyAuthTurnstileAction } from '@/features/auth/actions/verifyTurnstile.action';
+import { isCaptchaConfigured, isCaptchaError } from '@/features/auth/lib/captcha';
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [isPending, setIsPending] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
@@ -33,25 +34,26 @@ export function ForgotPasswordForm() {
       return;
     }
 
+    if (isCaptchaConfigured() && !turnstileToken) {
+      setError('Please complete the human verification check.');
+      return;
+    }
+
     setError(null);
     setIsPending(true);
     try {
-      const humanCheck = await verifyAuthTurnstileAction({
-        turnstileToken,
-        scope: 'admin_recovery',
-      });
-      if (!humanCheck.ok) {
-        setError(humanCheck.error ?? 'Please complete the human verification check.');
-        return;
-      }
-
       const supabase = createSupabaseBrowserClient();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
         redirectTo: `${window.location.origin}/auth/callback?next=/admin/reset-password`,
+        captchaToken: turnstileToken || undefined,
       });
 
       if (resetError) {
-        setError(resetError.message || 'Could not send password reset email.');
+        setError(
+          isCaptchaError(resetError)
+            ? 'Please complete the human verification check.'
+            : resetError.message || 'Could not send password reset email.'
+        );
         return;
       }
 
@@ -60,6 +62,7 @@ export function ForgotPasswordForm() {
       setError('Supabase is not configured in .env.local yet.');
     } finally {
       setIsPending(false);
+      setResetSignal((n) => n + 1);
     }
   }
 
@@ -124,7 +127,7 @@ export function ForgotPasswordForm() {
               />
             </div>
 
-            <TurnstileWidget onTokenChange={setTurnstileToken} />
+            <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={resetSignal} />
 
             <Button type="submit" size="lg" disabled={isPending} className="w-full">
               {isPending ? 'Sending Link...' : 'Send Reset Link'}

@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 import { signUpWithPhonePasswordAction } from '../actions/phoneAuth.action';
-import { verifyAuthTurnstileAction } from '../actions/verifyTurnstile.action';
+import { isCaptchaConfigured, isCaptchaError } from '../lib/captcha';
 import { normalizePkPhoneToE164, phoneToSyntheticEmail } from '../lib/phoneAuth';
 
 interface PhonePasswordFormProps {
@@ -26,6 +26,7 @@ export function PhonePasswordForm({ safeNext, onError }: PhonePasswordFormProps)
   const [password, setPassword] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [isPending, setIsPending] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
 
   const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -39,6 +40,11 @@ export function PhonePasswordForm({ safeNext, onError }: PhonePasswordFormProps)
 
     if (password.length < 8) {
       onError(t.auth.passwordLengthError);
+      return;
+    }
+
+    if (isCaptchaConfigured() && !turnstileToken) {
+      onError(t.auth.humanCheckError);
       return;
     }
 
@@ -59,23 +65,16 @@ export function PhonePasswordForm({ safeNext, onError }: PhonePasswordFormProps)
         return;
       }
 
-      const humanCheck = await verifyAuthTurnstileAction({
-        turnstileToken,
-        scope: 'customer_auth',
-      });
-      if (!humanCheck.ok) {
-        onError(humanCheck.error ?? t.auth.humanCheckError);
-        return;
-      }
-
+      // Supabase verifies this single-use token itself (Auth > Attack Protection).
       const supabase = createSupabaseBrowserClient();
       const { error } = await supabase.auth.signInWithPassword({
         email: phoneToSyntheticEmail(normalized),
         password,
+        options: { captchaToken: turnstileToken || undefined },
       });
 
       if (error) {
-        onError(t.auth.invalidCredentialsError);
+        onError(isCaptchaError(error) ? t.auth.humanCheckError : t.auth.invalidCredentialsError);
         return;
       }
 
@@ -85,6 +84,7 @@ export function PhonePasswordForm({ safeNext, onError }: PhonePasswordFormProps)
       onError(t.auth.serviceUnavailableError);
     } finally {
       setIsPending(false);
+      setResetSignal((n) => n + 1);
     }
   };
 
@@ -122,7 +122,7 @@ export function PhonePasswordForm({ safeNext, onError }: PhonePasswordFormProps)
         />
       </div>
 
-      <TurnstileWidget onTokenChange={setTurnstileToken} />
+      <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={resetSignal} />
 
       <Button type="submit" size="lg" disabled={isPending} className="w-full">
         <Phone className="h-4 w-4" />
