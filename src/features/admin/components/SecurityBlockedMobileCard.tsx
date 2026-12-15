@@ -35,7 +35,9 @@ export function SecurityBlockedMobileCard({
           </div>
         </div>
 
-        <p className="line-clamp-2 text-xs text-ocean-900/75">{entry.reason}</p>
+        <p className="wrap-break-word text-xs leading-relaxed text-ocean-900/75">
+          {entry.reason}
+        </p>
 
         <div className="flex items-center justify-between gap-2 text-xs text-ocean-900/65">
           <span>{entry.strikes} strikes</span>

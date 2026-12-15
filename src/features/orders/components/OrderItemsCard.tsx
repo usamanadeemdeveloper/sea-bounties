@@ -21,8 +21,8 @@ function SummaryRow({ label, value }: { label: string; value: ReactNode }) {
 
 export function OrderItemsCard({ order, locale, t }: OrderItemsCardProps) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-sand-200 bg-white">
-      <div className="flex items-center justify-between border-b border-sand-200 bg-sand-50/80 px-4 py-3 sm:px-5">
+    <div className="overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sand-200 bg-sand-50/80 px-4 py-3 sm:px-5">
         <p className="text-xs font-bold uppercase tracking-wider text-ocean-900/70">
           {t.orderConfirmation.orderedItems} ({order.items.length})
         </p>
@@ -32,7 +32,7 @@ export function OrderItemsCard({ order, locale, t }: OrderItemsCardProps) {
         </span>
       </div>
 
-      <div className="max-h-60 divide-y divide-sand-100 overflow-y-auto px-4 sm:px-5">
+      <div className="divide-y divide-sand-100 px-4 sm:max-h-60 sm:overflow-y-auto sm:px-5">
         {order.items.map((item, idx) => (
           <div
             key={`${item.speciesName}-${item.cutLabel}-${idx}`}

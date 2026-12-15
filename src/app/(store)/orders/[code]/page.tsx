@@ -50,7 +50,7 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
   const localizedOrder = { ...order, items: localizedItems };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-10">
       <OrderLiveSync
         orderCode={order.orderCode}
         orderStatus={order.status}
@@ -63,8 +63,13 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
         t={t}
       />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-5 lg:col-span-7">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="order-1 space-y-4 lg:col-span-7 lg:col-start-1">
+          <OrderStatusProgress
+            status={order.status}
+            title={t.orderConfirmation.orderStatus}
+            bookmarkHint={t.orderConfirmation.bookmarkHint}
+          />
           <OrderMetaGrid
             paymentMethodLabel={paymentMethodLabel}
             slotLabel={slotLabel}
@@ -72,15 +77,9 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
             locale={locale}
             t={t}
           />
-          <OrderStatusProgress
-            status={order.status}
-            title={t.orderConfirmation.orderStatus}
-            bookmarkHint={t.orderConfirmation.bookmarkHint}
-          />
-          <OrderItemsCard order={localizedOrder} locale={locale} t={t} />
         </div>
 
-        <div className="space-y-4 lg:col-span-5">
+        <div className="order-2 space-y-4 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1">
           <OrderPaymentPanel
             order={order}
             paymentMethod={paymentMethod}
@@ -88,8 +87,15 @@ export default async function OrderConfirmationPage({ params }: OrderConfirmatio
             locale={locale}
             t={t}
           />
-          <div className="flex justify-center rounded-2xl border border-sand-200 bg-white p-4">
-            <CatchAlertPrompt label={t.orderConfirmation.browserAlertsLabel} />
+          <div className="hidden lg:block">
+            <CatchAlertPrompt card label={t.orderConfirmation.browserAlertsLabel} />
+          </div>
+        </div>
+
+        <div className="order-3 space-y-4 lg:col-span-7 lg:col-start-1">
+          <OrderItemsCard order={localizedOrder} locale={locale} t={t} />
+          <div className="lg:hidden">
+            <CatchAlertPrompt card label={t.orderConfirmation.browserAlertsLabel} />
           </div>
         </div>
       </div>

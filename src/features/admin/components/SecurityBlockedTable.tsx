@@ -54,7 +54,7 @@ export function SecurityBlockedTable({
                 <TableCell>
                   <Badge variant="sand">{entry.bannedBy.toUpperCase()}</Badge>
                 </TableCell>
-                <TableCell className="max-w-xs text-xs text-ocean-900/80">
+                <TableCell className="min-w-55 max-w-sm whitespace-normal wrap-break-word text-xs leading-relaxed text-ocean-900/80">
                   {entry.reason}
                 </TableCell>
                 <TableCell className="text-xs font-semibold text-ocean-950">
