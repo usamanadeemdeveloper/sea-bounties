@@ -56,6 +56,7 @@ export async function updateSession(request: NextRequest) {
   const isProtectedAdminRoute =
     request.nextUrl.pathname.startsWith('/admin') &&
     !request.nextUrl.pathname.startsWith('/admin/login') &&
+    !request.nextUrl.pathname.startsWith('/admin/signup') &&
     !request.nextUrl.pathname.startsWith('/admin/forgot-password') &&
     !request.nextUrl.pathname.startsWith('/admin/reset-password');
 

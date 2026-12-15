@@ -129,7 +129,7 @@ export function AdminLoginForm({ initialError }: AdminLoginFormProps) {
               name="email"
               type="email"
               required
-              placeholder="usamanadeemparacha@gmail.com"
+              placeholder="you@example.com"
               className="h-10 rounded-xl border-sand-200 bg-white px-3.5 text-sm"
             />
           </div>
@@ -153,6 +153,10 @@ export function AdminLoginForm({ initialError }: AdminLoginFormProps) {
               required
               className="h-10 rounded-xl border-sand-200 bg-white px-3.5 text-sm"
             />
+            <p className="text-[11px] leading-snug text-ocean-900/60">
+              Signed in with Google before, or just approved? You don&apos;t have a password yet.
+              Use <strong>Forgot password?</strong> to set one by email.
+            </p>
           </div>
 
           <TurnstileWidget />
@@ -160,6 +164,14 @@ export function AdminLoginForm({ initialError }: AdminLoginFormProps) {
           <Button type="submit" size="lg" disabled={isPending || googlePending} className="w-full">
             {isPending ? 'Verifying...' : 'Sign In to Harbor Admin'}
           </Button>
+
+          <p className="text-center text-xs text-ocean-900/70">
+            Need access?{' '}
+            <Link href="/admin/signup" className="font-semibold text-ocean-700 hover:underline">
+              Create an account
+            </Link>{' '}
+            and the owner will approve it.
+          </p>
         </form>
       </CardContent>
     </Card>

@@ -26,6 +26,9 @@ export async function grantAdminByEmailAction(
   if (!auth.authorized) {
     return { status: 'error', message: 'Unauthorized.' };
   }
+  if (!auth.isOwner) {
+    return { status: 'error', message: 'Only the owner can manage admin access.' };
+  }
   if (auth.isDemoMode) {
     return {
       status: 'error',
@@ -57,6 +60,9 @@ export async function toggleAdminRoleAction(
   const auth = await requireAdminSession();
   if (!auth.authorized) {
     return { status: 'error', message: 'Unauthorized.' };
+  }
+  if (!auth.isOwner) {
+    return { status: 'error', message: 'Only the owner can manage admin access.' };
   }
   if (auth.isDemoMode) {
     return {

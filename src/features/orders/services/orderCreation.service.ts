@@ -19,7 +19,7 @@ export async function createOrderFromCheckout(
     return {
       status: 'error',
       code: 'UNAUTHORIZED',
-      message: 'Please sign in with Google before placing your order.',
+      message: 'Please sign in before placing your order.',
     };
   }
 

@@ -1,5 +1,6 @@
 import 'server-only';
 import { isDefaultOwnerEmail, listAdminAuthUsers } from '@/lib/supabase/query';
+import { PHONE_SYNTHETIC_EMAIL_DOMAIN } from '@/features/auth/lib/phoneAuth';
 import type { AdminTeamMember } from '../types/team.types';
 
 export async function getAdminTeamMembers(): Promise<AdminTeamMember[]> {
@@ -20,7 +21,7 @@ export async function getAdminTeamMembers(): Promise<AdminTeamMember[]> {
   }
 
   const members: AdminTeamMember[] = users
-    .filter((u) => Boolean(u.email))
+    .filter((u) => Boolean(u.email) && !u.email?.endsWith(`@${PHONE_SYNTHETIC_EMAIL_DOMAIN}`))
     .map((u) => {
       const email = u.email ?? '';
       const isOwner = isDefaultOwnerEmail(email);

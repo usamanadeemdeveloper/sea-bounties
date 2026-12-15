@@ -31,7 +31,7 @@ export function TeamManager({ members, currentUserId }: TeamManagerProps) {
             Add Harbor Admin
           </CardTitle>
           <CardDescription className="text-xs text-ocean-900/70">
-            Grant admin access by email. Pre-authorized teammates can sign in immediately with Google.
+            Grant admin access by email, or approve someone who already created an account from the list below. Only the owner can do this.
           </CardDescription>
         </CardHeader>
         <CardContent>

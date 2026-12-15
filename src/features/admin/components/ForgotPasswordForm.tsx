@@ -119,7 +119,7 @@ export function ForgotPasswordForm() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="usamanadeemparacha@gmail.com"
+                placeholder="you@example.com"
                 className="h-10 rounded-xl border-sand-200 bg-white px-3.5 text-sm"
               />
             </div>

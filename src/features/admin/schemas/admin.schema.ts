@@ -13,6 +13,20 @@ export const adminLoginSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters.'),
 });
 
+export const adminSignupSchema = z
+  .object({
+    email: z.email('Enter a valid email address.'),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters.')
+      .max(72, 'Password must be 72 characters or fewer.'),
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  });
+
 export const createCategorySchema = z.object({
   name: z.string().trim().min(2, 'Category name is required.').max(60),
   slug: slugSchema,

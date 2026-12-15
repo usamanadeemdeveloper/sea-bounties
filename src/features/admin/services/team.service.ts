@@ -2,6 +2,7 @@ import {
   createSupabaseAdminClient,
   isDefaultOwnerEmail,
 } from '@/lib/supabase/admin';
+import type { User } from '@supabase/supabase-js';
 import type { AdminActionState } from '../schemas/admin.schema';
 
 export async function grantAdminByEmail(email: string): Promise<AdminActionState> {
@@ -14,18 +15,22 @@ export async function grantAdminByEmail(email: string): Promise<AdminActionState
   }
 
   const targetEmail = email.toLowerCase();
-  const { data: listData, error: listError } = await adminClient.auth.admin.listUsers({
-    page: 1,
-    perPage: 200,
-  });
 
-  if (listError) {
-    return { status: 'error', message: 'Could not look up users in Supabase Auth.' };
+  // Page through every user so accounts beyond the first 200 are still found.
+  let existingUser: User | undefined;
+  for (let page = 1; page <= 50 && !existingUser; page += 1) {
+    const { data: listData, error: listError } = await adminClient.auth.admin.listUsers({
+      page,
+      perPage: 200,
+    });
+    if (listError) {
+      return { status: 'error', message: 'Could not look up users in Supabase Auth.' };
+    }
+    existingUser = listData.users.find(
+      (u) => u.email?.trim().toLowerCase() === targetEmail
+    );
+    if (listData.users.length < 200) break;
   }
-
-  const existingUser = listData.users.find(
-    (u) => u.email?.trim().toLowerCase() === targetEmail
-  );
 
   if (existingUser) {
     if (existingUser.app_metadata?.role === 'admin') {
@@ -64,7 +69,7 @@ export async function grantAdminByEmail(email: string): Promise<AdminActionState
 
   return {
     status: 'success',
-    message: `Pre-authorized ${targetEmail} as Harbor Admin. They can now sign in with Google.`,
+    message: `Pre-authorized ${targetEmail} as Harbor Admin. They can sign in with Google, or open Forgot password on the admin login to set a password.`,
   };
 }
 
