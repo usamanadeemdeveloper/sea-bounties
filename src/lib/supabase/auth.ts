@@ -1,6 +1,6 @@
 import { isAdminClaims } from '@/features/admin/lib/isAdminUser';
 import { createSupabaseServerClient } from './server';
-import { ensureOwnerAdminMetadata, isDefaultOwnerEmail } from './admin';
+import { isDefaultOwnerEmail } from './admin';
 
 export interface AdminAuthCheck {
   authorized: boolean;
@@ -17,6 +17,10 @@ export interface AdminAuthCheck {
 export async function requireAdminSession(): Promise<AdminAuthCheck> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
+    // Missing env vars must never open admin in production.
+    if (process.env.NODE_ENV === 'production') {
+      return { authorized: false, isDemoMode: false };
+    }
     return {
       authorized: true,
       isDemoMode: true,
@@ -33,15 +37,10 @@ export async function requireAdminSession(): Promise<AdminAuthCheck> {
   const claims = data.claims as Record<string, unknown>;
   const userId = typeof claims.sub === 'string' ? claims.sub : undefined;
   const email = typeof claims.email === 'string' ? claims.email : undefined;
-  const appMetadata = (claims.app_metadata ?? {}) as Record<string, unknown>;
   const isOwner = isDefaultOwnerEmail(email);
 
   if (!isAdminClaims(claims)) {
     return { authorized: false, isDemoMode: false };
-  }
-
-  if (isOwner && userId && appMetadata.role !== 'admin') {
-    await ensureOwnerAdminMetadata(userId, email, appMetadata);
   }
 
   return {

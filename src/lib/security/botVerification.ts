@@ -19,11 +19,21 @@ const DEFAULT_MIN_ELAPSED_MS = 1500;
 const DEFAULT_MAX_AGE_MS = 1000 * 60 * 60 * 4;
 
 function getFormSigningSecret(): string {
-  return (
+  const secret =
+    process.env.FORM_SIGNING_SECRET?.trim() ||
     process.env.TURNSTILE_SECRET_KEY?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    'sea-bounties-dev-form-timing-secret'
-  );
+    process.env.SUPABASE_SECRET_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (secret) return secret;
+
+  // Never sign with a publicly known string in production.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'Missing form signing secret: set FORM_SIGNING_SECRET, TURNSTILE_SECRET_KEY or SUPABASE_SECRET_KEY.'
+    );
+  }
+  return 'sea-bounties-dev-form-timing-secret';
 }
 
 function signIssuedAt(issuedAt: string): string {

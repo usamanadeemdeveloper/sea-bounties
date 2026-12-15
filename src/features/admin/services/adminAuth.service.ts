@@ -23,7 +23,8 @@ export async function authenticateAdmin(credentials: {
     };
   }
 
-  const isOwner = isDefaultOwnerEmail(data.user.email);
+  const isOwner =
+    Boolean(data.user.email_confirmed_at) && isDefaultOwnerEmail(data.user.email);
   let isAdmin = data.user.app_metadata?.role === 'admin';
 
   if (isOwner && !isAdmin) {
@@ -38,7 +39,7 @@ export async function authenticateAdmin(credentials: {
     }
   }
 
-  if (!isAdmin && !isOwner) {
+  if (!isAdmin) {
     await supabase.auth.signOut();
     return {
       ok: false,

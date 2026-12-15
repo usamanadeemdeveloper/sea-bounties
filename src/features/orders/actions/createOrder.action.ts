@@ -26,24 +26,28 @@ export async function createOrderAction(
     };
   }
 
+  // The signed token is mandatory: omitting it must not skip the timing check.
   const formToken = String(formData.get('formToken') ?? '');
-  if (formToken) {
-    const timing = verifySignedFormToken(formToken);
-    if (!timing.valid && (timing.anomaly === 'too_fast' || timing.anomaly === 'invalid_signature')) {
-      after(async () => {
-        await recordSecurityStrikeAndTriage({
-          ipAddress: forwardedFor,
-          scope: 'checkout',
-          signal: 'timing_anomaly',
-          userAgent,
-        });
+  const timing = verifySignedFormToken(formToken);
+  if (
+    !timing.valid &&
+    (timing.anomaly === 'missing_token' ||
+      timing.anomaly === 'too_fast' ||
+      timing.anomaly === 'invalid_signature')
+  ) {
+    after(async () => {
+      await recordSecurityStrikeAndTriage({
+        ipAddress: forwardedFor,
+        scope: 'checkout',
+        signal: 'timing_anomaly',
+        userAgent,
       });
-      return {
-        status: 'error',
-        code: 'RATE_LIMITED',
-        message: 'Submission was too fast or invalid. Please review your details and try again.',
-      };
-    }
+    });
+    return {
+      status: 'error',
+      code: 'RATE_LIMITED',
+      message: 'Submission was too fast or invalid. Please review your details and try again.',
+    };
   }
 
   const turnstileToken = String(formData.get('turnstileToken') ?? '');
