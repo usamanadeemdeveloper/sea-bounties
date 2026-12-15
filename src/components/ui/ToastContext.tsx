@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 
-export type ToastVariant = 'success' | 'error' | 'info';
+export type ToastVariant = 'success' | 'error' | 'info' | 'warning';
 
 interface ToastContextValue {
   showToast: (message: string, variant?: ToastVariant) => void;
@@ -25,6 +25,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
     if (variant === 'error') {
       toast.error(message);
+      return;
+    }
+    if (variant === 'warning') {
+      toast.warning(message);
       return;
     }
     toast(message);

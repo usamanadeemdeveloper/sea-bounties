@@ -45,6 +45,9 @@ NEXT_PUBLIC_VAPID_PUBLIC_KEY=your_vapid_public_key
 VAPID_PRIVATE_KEY=your_vapid_private_key
 
 GEMINI_API_KEY=your_gemini_api_key
+
+# Optional: addresses that are never warned or blocked (comma separated)
+SECURITY_ALLOWLIST_IPS=
 ```
 
 > **Note:** Without Supabase credentials, the storefront and Harbor Console fall back to demo mode for local UI exploration.

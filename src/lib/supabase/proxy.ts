@@ -2,6 +2,35 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAdminClaims } from '@/features/admin/lib/isAdminUser';
 import { sanitizeNextPath } from '@/features/auth/lib/sanitizeNextPath';
+import { getClientIpFromHeaders, isTrackableClientIp } from '@/lib/security/ip';
+import { lookupActiveBlock } from '@/lib/security/ipBlockLookup';
+import { blockedMessage } from '@/lib/security/ladderMessages';
+
+function blockedResponse(request: NextRequest, until: number | null): NextResponse {
+  const retryAfter = until === null ? undefined : String(Math.max(60, Math.ceil((until - Date.now()) / 1000)));
+  const accept = request.headers.get('accept') ?? '';
+  const isPageRequest =
+    request.method === 'GET' &&
+    !request.nextUrl.pathname.startsWith('/api') &&
+    accept.includes('text/html');
+
+  let response: NextResponse;
+  if (isPageRequest) {
+    const target = new URL('/blocked', request.url);
+    target.searchParams.set('until', until === null ? 'permanent' : String(until));
+    response = NextResponse.rewrite(target, { status: 429 });
+  } else {
+    response = NextResponse.json(
+      { ok: false, code: 'RATE_LIMITED', message: blockedMessage(until) },
+      { status: 429 }
+    );
+  }
+
+  response.headers.set('Cache-Control', 'no-store');
+  response.headers.set('X-Robots-Tag', 'noindex');
+  if (retryAfter) response.headers.set('Retry-After', retryAfter);
+  return response;
+}
 
 export async function updateSession(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -53,6 +82,18 @@ export async function updateSession(request: NextRequest) {
 
   // Fast local JWT signature verification via @supabase/ssr getClaims()
   const { data } = await supabase.auth.getClaims();
+
+  // Site-wide enforcement of blocked IPs. Signed-in admins are exempt so an admin can never be locked out.
+  const isAdminSession = Boolean(
+    data?.claims && isAdminClaims(data.claims as Record<string, unknown>)
+  );
+  if (!isAdminSession && !request.nextUrl.pathname.startsWith('/blocked')) {
+    const clientIp = getClientIpFromHeaders(request.headers);
+    if (isTrackableClientIp(clientIp)) {
+      const block = await lookupActiveBlock(clientIp);
+      if (block) return blockedResponse(request, block.until);
+    }
+  }
   const isProtectedAdminRoute =
     request.nextUrl.pathname.startsWith('/admin') &&
     !request.nextUrl.pathname.startsWith('/admin/login') &&

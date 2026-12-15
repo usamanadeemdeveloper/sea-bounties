@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { toSlug } from '@/lib/formatters/slug';
 import {
   banIpSchema,
+  reviewPermanentBlockSchema,
   createBatchSchema,
   createCategorySchema,
   createCutOptionSchema,
@@ -180,6 +181,17 @@ export function parseBanIpForm(formData: FormData) {
       durationHours: rawHours === null || rawHours === '' ? null : rawHours,
     },
     'Enter a valid IP address and ban reason.'
+  );
+}
+
+export function parseReviewPermanentBlockForm(formData: FormData) {
+  return parseWithSchema(
+    reviewPermanentBlockSchema,
+    {
+      ipAddress: String(formData.get('ipAddress') ?? ''),
+      decision: String(formData.get('decision') ?? ''),
+    },
+    'Valid IP address and decision are required.'
   );
 }
 

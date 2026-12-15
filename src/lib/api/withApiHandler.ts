@@ -6,7 +6,7 @@ import {
   UnauthorizedError,
   toAppError,
 } from '@/lib/errors/appError';
-import { getClientIp } from '@/lib/security/rateLimit';
+import { getClientIp, type RateLimitContext, type RateLimitResult } from '@/lib/security/rateLimit';
 import { requireAdminSession } from '@/lib/supabase/auth';
 
 export interface ApiHandlerContext<TBody = undefined> {
@@ -19,7 +19,7 @@ export interface ApiHandlerContext<TBody = undefined> {
 export interface ApiHandlerOptions<TBody = undefined> {
   requireAdmin?: boolean;
   rateLimit?: {
-    check: (identifier: string) => Promise<boolean>;
+    check: (ctx: RateLimitContext) => Promise<RateLimitResult>;
     message?: string;
   };
   bodySchema?: ZodType<TBody>;
@@ -57,11 +57,10 @@ export function withApiHandler<TBody = undefined>(
       }
 
       if (options.rateLimit) {
-        const identifier = adminEmail ?? clientIp;
-        const allowed = await options.rateLimit.check(identifier);
-        if (!allowed) {
+        const result = await options.rateLimit.check({ ip: clientIp, subject: adminEmail });
+        if (!result.allowed) {
           throw new RateLimitError(
-            options.rateLimit.message ?? 'Too many requests. Wait a moment.'
+            result.message ?? options.rateLimit.message ?? 'Too many requests. Wait a moment.'
           );
         }
       }

@@ -8,6 +8,8 @@ interface SecurityBlockedMobileListProps {
   now: number;
   unbanAction: (payload: FormData) => void;
   isUnbanPending: boolean;
+  reviewAction: (payload: FormData) => void;
+  isReviewPending: boolean;
 }
 
 export function SecurityBlockedMobileList({
@@ -15,6 +17,8 @@ export function SecurityBlockedMobileList({
   now,
   unbanAction,
   isUnbanPending,
+  reviewAction,
+  isReviewPending,
 }: SecurityBlockedMobileListProps) {
   return (
     <div className="space-y-3 md:hidden">
@@ -25,6 +29,8 @@ export function SecurityBlockedMobileList({
           now={now}
           unbanAction={unbanAction}
           isUnbanPending={isUnbanPending}
+          reviewAction={reviewAction}
+          isReviewPending={isReviewPending}
         />
       ))}
     </div>

@@ -110,6 +110,10 @@ async function parseErrorResponse(res: Response): Promise<HttpError> {
     // Response was not JSON
   }
 
+  if (res.status === 429 && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('security:notice', { detail: { message } }));
+  }
+
   return new HttpError(message, res.status, code);
 }
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import type { AdminSecurityOverview } from '../types/security.types';
-import { unbanIpAction } from '../actions/security.action';
+import { reviewPermanentBlockAction, unbanIpAction } from '../actions/security.action';
 import { isBanCurrentlyActive } from '../lib/securityFormatters';
 import { useAdminActionForm } from './useAdminActionForm';
 
@@ -13,6 +13,7 @@ export function useSecurityManager(security: AdminSecurityOverview) {
   const [prefillIp, setPrefillIp] = useState('');
 
   const unbanForm = useAdminActionForm(unbanIpAction);
+  const reviewForm = useAdminActionForm(reviewPermanentBlockAction);
 
   const activeBans = useMemo(
     () => security.blockedIps.filter((entry) => isBanCurrentlyActive(entry, now)),
@@ -32,6 +33,7 @@ export function useSecurityManager(security: AdminSecurityOverview) {
     setBanDialogOpen,
     prefillIp,
     unbanForm,
+    reviewForm,
     activeBans,
     openBanDialog,
   };

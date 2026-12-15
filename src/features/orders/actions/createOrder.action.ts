@@ -2,12 +2,13 @@
 
 import { z } from 'zod';
 import { headers } from 'next/headers';
-import { after } from 'next/server';
 import { createOrderSchema } from '../schemas/order.schema';
 import { createOrderFromCheckout } from '../services/orderCreation.service';
 import { checkCheckoutRateLimit } from '@/lib/security/rateLimit';
 import { verifySignedFormToken, verifyTurnstileToken } from '@/lib/security/botVerification';
-import { isIpBlocked, recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
+import { getClientIpFromHeaders } from '@/lib/security/ip';
+import { getIpBlock, recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
+import { blockedMessage, describeLadderOutcome } from '@/lib/security/ladderMessages';
 import type { OrderActionState } from '../types/order.types';
 
 export async function createOrderAction(
@@ -15,14 +16,14 @@ export async function createOrderAction(
   formData: FormData
 ): Promise<OrderActionState> {
   const reqHeaders = await headers();
-  const forwardedFor = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown-ip';
-  const userAgent = reqHeaders.get('user-agent');
+  const clientIp = getClientIpFromHeaders(reqHeaders);
 
-  if (await isIpBlocked(forwardedFor)) {
+  const block = await getIpBlock(clientIp);
+  if (block) {
     return {
       status: 'error',
       code: 'RATE_LIMITED',
-      message: 'Your IP address is temporarily restricted due to unusual traffic. Please contact us on WhatsApp.',
+      message: blockedMessage(block.expiresAt ? new Date(block.expiresAt).getTime() : null),
     };
   }
 
@@ -35,36 +36,34 @@ export async function createOrderAction(
       timing.anomaly === 'too_fast' ||
       timing.anomaly === 'invalid_signature')
   ) {
-    after(async () => {
-      await recordSecurityStrikeAndTriage({
-        ipAddress: forwardedFor,
-        scope: 'checkout',
-        signal: 'timing_anomaly',
-        userAgent,
-      });
+    const outcome = await recordSecurityStrikeAndTriage({
+      ipAddress: clientIp,
+      scope: 'checkout',
+      signal: 'timing_anomaly',
     });
     return {
       status: 'error',
       code: 'RATE_LIMITED',
-      message: 'Submission was too fast or invalid. Please review your details and try again.',
+      message:
+        describeLadderOutcome(outcome) ??
+        'Submission was too fast or invalid. Please review your details and try again.',
     };
   }
 
   const turnstileToken = String(formData.get('turnstileToken') ?? '');
-  const turnstile = await verifyTurnstileToken(turnstileToken, forwardedFor);
+  const turnstile = await verifyTurnstileToken(turnstileToken, clientIp);
   if (!turnstile.success) {
-    after(async () => {
-      await recordSecurityStrikeAndTriage({
-        ipAddress: forwardedFor,
-        scope: 'checkout',
-        signal: 'turnstile_failed',
-        userAgent,
-      });
+    const outcome = await recordSecurityStrikeAndTriage({
+      ipAddress: clientIp,
+      scope: 'checkout',
+      signal: 'turnstile_failed',
     });
     return {
       status: 'error',
-      code: 'VALIDATION_ERROR',
-      message: 'Please complete the human verification check before placing your order.',
+      code: outcome?.action === 'ban' ? 'RATE_LIMITED' : 'VALIDATION_ERROR',
+      message:
+        describeLadderOutcome(outcome) ??
+        'Please complete the human verification check before placing your order.',
     };
   }
 
@@ -99,13 +98,15 @@ export async function createOrderAction(
   }
 
   const normalizedPhone = validation.data.customerPhone.replace(/\D/g, '');
-  const allowed = await checkCheckoutRateLimit(`${forwardedFor}:${normalizedPhone}`);
+  const limit = await checkCheckoutRateLimit({ ip: clientIp, subject: normalizedPhone });
 
-  if (!allowed) {
+  if (!limit.allowed) {
     return {
       status: 'error',
       code: 'RATE_LIMITED',
-      message: 'Too many order attempts in a short time. Please wait a few minutes or message us on WhatsApp.',
+      message:
+        limit.message ??
+        'Too many order attempts in a short time. Please wait a few minutes or message us on WhatsApp.',
     };
   }
 

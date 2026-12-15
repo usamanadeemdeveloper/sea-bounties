@@ -7,7 +7,9 @@ export async function authenticateAdmin(credentials: {
   email: string;
   password: string;
   captchaToken?: string;
-}): Promise<{ ok: true } | { ok: false; state: AdminActionState; captchaFailed?: boolean }> {
+}): Promise<
+  { ok: true; email?: string } | { ok: false; state: AdminActionState; captchaFailed?: boolean }
+> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return { ok: true };
@@ -64,7 +66,7 @@ export async function authenticateAdmin(credentials: {
     };
   }
 
-  return { ok: true };
+  return { ok: true, email: data.user.email ?? undefined };
 }
 
 export async function signOutAdmin(): Promise<void> {

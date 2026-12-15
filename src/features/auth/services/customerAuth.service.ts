@@ -1,6 +1,6 @@
-import { after } from 'next/server';
 import { verifyTurnstileToken } from '@/lib/security/botVerification';
 import { recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
+import { describeLadderOutcome } from '@/lib/security/ladderMessages';
 import { checkAdminLoginRateLimit } from '@/lib/security/rateLimit';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -14,27 +14,26 @@ export async function verifyHumanTurnstileCheck(params: {
   clientIp: string;
   userAgent: string | null;
 }): Promise<{ ok: boolean; error?: string }> {
-  const allowed = await checkAdminLoginRateLimit(params.clientIp);
-  if (!allowed) {
+  const limit = await checkAdminLoginRateLimit({ ip: params.clientIp });
+  if (!limit.allowed) {
     return {
       ok: false,
-      error: 'Too many attempts. Please wait a few minutes before trying again.',
+      error: limit.message ?? 'Too many attempts. Please wait a few minutes before trying again.',
     };
   }
 
   const turnstile = await verifyTurnstileToken(params.turnstileToken, params.clientIp);
   if (!turnstile.success) {
-    after(async () => {
-      await recordSecurityStrikeAndTriage({
-        ipAddress: params.clientIp,
-        scope: params.scope,
-        signal: 'turnstile_failed',
-        userAgent: params.userAgent,
-      });
+    const outcome = await recordSecurityStrikeAndTriage({
+      ipAddress: params.clientIp,
+      scope: params.scope,
+      signal: 'turnstile_failed',
     });
     return {
       ok: false,
-      error: 'Please complete the human verification check before continuing.',
+      error:
+        describeLadderOutcome(outcome) ??
+        'Please complete the human verification check before continuing.',
     };
   }
 

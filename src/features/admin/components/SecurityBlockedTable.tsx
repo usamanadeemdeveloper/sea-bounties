@@ -6,6 +6,7 @@ import { formatBanExpiry, isBanCurrentlyActive } from '../lib/securityFormatters
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/card';
+import { PermanentBlockReview } from './PermanentBlockReview';
 import {
   Table,
   TableBody,
@@ -20,6 +21,8 @@ interface SecurityBlockedTableProps {
   now: number;
   unbanAction: (payload: FormData) => void;
   isUnbanPending: boolean;
+  reviewAction: (payload: FormData) => void;
+  isReviewPending: boolean;
 }
 
 export function SecurityBlockedTable({
@@ -27,6 +30,8 @@ export function SecurityBlockedTable({
   now,
   unbanAction,
   isUnbanPending,
+  reviewAction,
+  isReviewPending,
 }: SecurityBlockedTableProps) {
   return (
     <Card className="hidden overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm md:block">
@@ -36,7 +41,7 @@ export function SecurityBlockedTable({
             <TableHead className="px-4 text-xs font-bold text-ocean-900">IP Address</TableHead>
             <TableHead className="text-xs font-bold text-ocean-900">Source</TableHead>
             <TableHead className="text-xs font-bold text-ocean-900">Reason</TableHead>
-            <TableHead className="text-xs font-bold text-ocean-900">Strikes</TableHead>
+            <TableHead className="text-xs font-bold text-ocean-900">Level</TableHead>
             <TableHead className="text-xs font-bold text-ocean-900">Status</TableHead>
             <TableHead className="px-4 text-right text-xs font-bold text-ocean-900">
               Action
@@ -56,9 +61,17 @@ export function SecurityBlockedTable({
                 </TableCell>
                 <TableCell className="min-w-55 max-w-sm whitespace-normal wrap-break-word text-xs leading-relaxed text-ocean-900/80">
                   {entry.reason}
+                  {active && entry.permanentProposed && (
+                    <PermanentBlockReview
+                      ipAddress={entry.ipAddress}
+                      reviewAction={reviewAction}
+                      isPending={isReviewPending}
+                      className="mt-2"
+                    />
+                  )}
                 </TableCell>
                 <TableCell className="text-xs font-semibold text-ocean-950">
-                  {entry.strikes}
+                  L{entry.level || entry.strikes}
                 </TableCell>
                 <TableCell>
                   <Badge variant={active ? 'coral' : 'ocean'}>

@@ -43,6 +43,9 @@ export interface BlockedIpsTable {
     banned_at: string;
     expires_at: string | null;
     updated_at: string;
+    level: number;
+    permanent_proposed: boolean;
+    evidence: Record<string, unknown> | null;
   };
   Insert: {
     ip_address: string;
@@ -53,6 +56,9 @@ export interface BlockedIpsTable {
     banned_at?: string;
     expires_at?: string | null;
     updated_at?: string;
+    level?: number;
+    permanent_proposed?: boolean;
+    evidence?: Record<string, unknown> | null;
   };
   Update: {
     reason?: string;
@@ -62,6 +68,62 @@ export interface BlockedIpsTable {
     banned_at?: string;
     expires_at?: string | null;
     updated_at?: string;
+    level?: number;
+    permanent_proposed?: boolean;
+    evidence?: Record<string, unknown> | null;
+  };
+  Relationships: [];
+}
+
+export interface IpOffensesTable {
+  Row: {
+    ip_address: string;
+    offense_count: number;
+    ban_count: number;
+    last_offense_at: string | null;
+    last_action: string | null;
+    scopes: Record<string, number>;
+    signals: Record<string, number>;
+    first_seen_at: string;
+    updated_at: string;
+  };
+  Insert: {
+    ip_address: string;
+    offense_count?: number;
+    ban_count?: number;
+    last_offense_at?: string | null;
+    last_action?: string | null;
+    scopes?: Record<string, number>;
+    signals?: Record<string, number>;
+    first_seen_at?: string;
+    updated_at?: string;
+  };
+  Update: {
+    offense_count?: number;
+    ban_count?: number;
+    last_offense_at?: string | null;
+    last_action?: string | null;
+    scopes?: Record<string, number>;
+    signals?: Record<string, number>;
+    updated_at?: string;
+  };
+  Relationships: [];
+}
+
+export interface TrustedIpsTable {
+  Row: {
+    ip_address: string;
+    label: string | null;
+    last_seen_at: string;
+  };
+  Insert: {
+    ip_address: string;
+    label?: string | null;
+    last_seen_at?: string;
+  };
+  Update: {
+    label?: string | null;
+    last_seen_at?: string;
   };
   Relationships: [];
 }

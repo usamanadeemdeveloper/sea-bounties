@@ -8,6 +8,10 @@ export interface BlockedIpEntry {
   isActive: boolean;
   bannedAt: string;
   expiresAt: string | null;
+  /** Ladder level reached (3+ = timed blocks, 6 = permanent). */
+  level: number;
+  /** True when the system recommends a permanent block and is waiting for the owner. */
+  permanentProposed: boolean;
 }
 
 export interface RateLimitWatchEntry {

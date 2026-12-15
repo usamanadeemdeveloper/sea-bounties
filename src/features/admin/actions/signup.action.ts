@@ -3,6 +3,7 @@
 import { headers } from 'next/headers';
 import { isCaptchaConfigured, isCaptchaError } from '@/features/auth/lib/captcha';
 import { getSiteUrl } from '@/lib/config/site';
+import { getClientIpFromHeaders } from '@/lib/security/ip';
 import { checkAdminLoginRateLimit } from '@/lib/security/rateLimit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { adminSignupSchema, type AdminActionState } from '../schemas/admin.schema';
@@ -17,11 +18,13 @@ export async function signupAdminAction(
   formData: FormData
 ): Promise<AdminActionState> {
   const reqHeaders = await headers();
-  const clientIp = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown-ip';
-  if (!(await checkAdminLoginRateLimit(clientIp))) {
+  const clientIp = getClientIpFromHeaders(reqHeaders);
+  const limit = await checkAdminLoginRateLimit({ ip: clientIp });
+  if (!limit.allowed) {
     return {
       status: 'error',
-      message: 'Too many attempts. Please wait a few minutes before trying again.',
+      code: 'RATE_LIMITED',
+      message: limit.message ?? 'Too many attempts. Please wait a few minutes before trying again.',
     };
   }
 

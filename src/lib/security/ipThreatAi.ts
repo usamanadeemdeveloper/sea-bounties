@@ -1,158 +1,200 @@
 import { z } from 'zod';
 import { generateValidatedAiJson } from '@/lib/ai/provider';
-import { buildIpThreatTriagePrompt } from '@/lib/ai/prompts';
+import { buildPermanentBlockReviewPrompt } from '@/lib/ai/prompts';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { requireAdminSession } from '@/lib/supabase/auth';
+import { isDefaultOwnerEmail } from '@/lib/supabase/admin';
+import { isAllowlistedIp, isTrackableClientIp, normalizeClientIp } from './ip';
+import type { LadderAction, LadderOutcome } from './ladderMessages';
 
-const ipThreatDecisionSchema = z.object({
-  decision: z.enum(['warn', 'ban']),
-  banHours: z.number().int().min(1).max(8760).nullable(),
-  reason: z.string().trim().min(5).max(240),
-});
+export { isTrackableClientIp };
 
 export interface SecurityStrikeInput {
   ipAddress: string;
   scope: string;
-  signal: 'rate_limit_breach' | 'turnstile_failed' | 'timing_anomaly';
+  signal: 'rate_limit_breach' | 'turnstile_failed' | 'timing_anomaly' | 'auth_abuse';
+  /** Accepted for caller convenience but never stored or sent to the AI (attacker-controlled text). */
   userAgent?: string | null;
 }
 
-export function isTrackableClientIp(ipAddress: string | null | undefined): ipAddress is string {
-  const ip = ipAddress?.trim() ?? '';
-  return Boolean(ip && ip !== 'local' && ip !== 'unknown-ip');
+const permanentReviewSchema = z.object({
+  permanent: z.boolean(),
+  confidence: z.number().min(0).max(1),
+  reason: z.string().trim().min(5).max(240),
+});
+
+const PERMANENT_CONFIDENCE_THRESHOLD = 0.8;
+
+export interface ActiveIpBlock {
+  /** ISO time the block ends, or null when permanent. */
+  expiresAt: string | null;
 }
 
-export async function isIpBlocked(ipAddress: string): Promise<boolean> {
-  if (!isTrackableClientIp(ipAddress)) {
-    return false;
+const TRUSTED_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** A signed-in admin can never be warned or blocked, whatever address they are on. */
+async function isSignedInAdmin(): Promise<boolean> {
+  try {
+    const auth = await requireAdminSession();
+    return auth.authorized && !auth.isDemoMode;
+  } catch {
+    return false; // no request context (e.g. background task)
   }
+}
+
+async function isTrustedIp(ip: string): Promise<boolean> {
+  if (isAllowlistedIp(ip)) return true;
+  const admin = createSupabaseAdminClient();
+  if (!admin) return false;
+
+  const { data } = await admin
+    .from('trusted_ips')
+    .select('last_seen_at')
+    .eq('ip_address', ip)
+    .maybeSingle();
+
+  return Boolean(data && Date.now() - new Date(data.last_seen_at).getTime() < TRUSTED_WINDOW_MS);
+}
+
+/**
+ * Remembers the address the owner is signed in from. For the next 14 days that address is exempt from
+ * warnings and blocks, so the owner can still reach the admin login if they mistype a password a few times.
+ */
+export async function trustOwnerIp(ipAddress: string, email: string | null | undefined): Promise<void> {
+  const ip = normalizeClientIp(ipAddress);
+  if (!isTrackableClientIp(ip) || !isDefaultOwnerEmail(email)) return;
 
   const admin = createSupabaseAdminClient();
-  if (!admin) {
-    return false;
-  }
+  if (!admin) return;
+
+  await admin
+    .from('trusted_ips')
+    .upsert(
+      { ip_address: ip, label: 'owner', last_seen_at: new Date().toISOString() },
+      { onConflict: 'ip_address' }
+    );
+}
+
+/** Fresh (uncached) lookup used by server actions and the rate limiter. */
+export async function getIpBlock(ipAddress: string): Promise<ActiveIpBlock | null> {
+  const ip = normalizeClientIp(ipAddress);
+  if (!isTrackableClientIp(ip)) return null;
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return null;
+
+  if ((await isSignedInAdmin()) || (await isTrustedIp(ip))) return null;
 
   const { data } = await admin
     .from('blocked_ips')
-    .select('ip_address, expires_at')
-    .eq('ip_address', ipAddress)
+    .select('expires_at')
+    .eq('ip_address', ip)
     .eq('is_active', true)
     .maybeSingle();
 
-  if (!data) {
-    return false;
-  }
-
-  if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
-    return false;
-  }
-
-  return true;
+  if (!data) return null;
+  if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) return null;
+  return { expiresAt: data.expires_at };
 }
 
+export async function isIpBlocked(ipAddress: string): Promise<boolean> {
+  return (await getIpBlock(ipAddress)) !== null;
+}
+
+/**
+ * Records one offense for an IP and returns where it now stands on the ladder
+ * (warning, final warning, or a timed block). Escalation, decay and de-duplication
+ * all happen atomically inside the `record_ip_offense` database function.
+ */
 export async function recordSecurityStrikeAndTriage({
   ipAddress,
   scope,
   signal,
-  userAgent,
-}: SecurityStrikeInput): Promise<void> {
-  if (!isTrackableClientIp(ipAddress) || scope === 'ai_alert_lock') {
-    return;
-  }
+}: SecurityStrikeInput): Promise<LadderOutcome | null> {
+  const ip = normalizeClientIp(ipAddress);
+  if (!isTrackableClientIp(ip) || scope === 'ai_alert_lock') return null;
 
   const admin = createSupabaseAdminClient();
-  if (!admin) {
-    return;
-  }
+  if (!admin) return null;
 
-  // Ensure bot/timing failures without a prior rate-limit row still record a strike
-  if (signal !== 'rate_limit_breach') {
-    const rateKey = `rl:${scope}:${ipAddress}`;
-    const { data: existing } = await admin
-      .from('checkout_rate_limits')
-      .select('strike_count')
-      .eq('rate_key', rateKey)
-      .maybeSingle();
+  // Never count offenses against a signed-in admin or an allowlisted address (the database also
+  // skips the owner's trusted addresses).
+  if (isAllowlistedIp(ip) || (await isSignedInAdmin())) return null;
 
-    const nextStrikes = (existing?.strike_count ?? 0) + 1;
-    await admin.from('checkout_rate_limits').upsert(
-      {
-        rate_key: rateKey,
-        ip_address: ipAddress,
-        scope,
-        attempt_count: 1,
-        strike_count: nextStrikes,
-        last_blocked_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'rate_key' }
-    );
-  }
-
-  const { data: scopeRows } = await admin
-    .from('checkout_rate_limits')
-    .select('scope, attempt_count, strike_count, last_blocked_at')
-    .eq('ip_address', ipAddress)
-    .order('updated_at', { ascending: false })
-    .limit(10);
-
-  const recentScopes = (scopeRows ?? []).map((row) => ({
-    scope: row.scope ?? scope,
-    attemptCount: row.attempt_count,
-    strikeCount: row.strike_count,
-    lastBlockedAt: row.last_blocked_at,
-  }));
-
-  const totalStrikes = Math.max(
-    1,
-    recentScopes.reduce((sum, row) => sum + row.strikeCount, 0)
-  );
-
-  const { systemPrompt, userPrompt } = buildIpThreatTriagePrompt({
-    ipAddress,
-    triggerScope: scope,
-    signal,
-    userAgent: userAgent ?? null,
-    recentScopes,
-    totalStrikes,
+  const { data, error } = await admin.rpc('record_ip_offense', {
+    p_ip: ip,
+    p_scope: scope,
+    p_signal: signal,
   });
+  if (error || !data) return null;
 
-  const aiResult = await generateValidatedAiJson({
+  const outcome: LadderOutcome = {
+    action: data.action as LadderAction,
+    level: data.level,
+    retrySeconds: data.retry_seconds,
+    needsReview: data.needs_review,
+  };
+
+  if (outcome.needsReview) {
+    void reviewPermanentCandidate(ip).catch(() => {});
+  }
+
+  return outcome;
+}
+
+/**
+ * Asks the AI whether a repeat offender looks deliberate. The AI only ever sees aggregate counters.
+ * It can never block permanently by itself: a positive answer just flags the IP for the owner to approve.
+ */
+async function reviewPermanentCandidate(ip: string): Promise<void> {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return;
+
+  const [{ data: offenses }, { data: block }] = await Promise.all([
+    admin.from('ip_offenses').select('*').eq('ip_address', ip).maybeSingle(),
+    admin.from('blocked_ips').select('permanent_proposed, expires_at, is_active').eq('ip_address', ip).maybeSingle(),
+  ]);
+
+  if (!offenses || !block || block.permanent_proposed) return;
+  if (block.is_active && block.expires_at === null) return; // already permanent
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const input = {
+    banCount: offenses.ban_count,
+    scopes: offenses.scopes,
+    signals: offenses.signals,
+    firstSeenDaysAgo: Math.round((Date.now() - new Date(offenses.first_seen_at).getTime()) / dayMs),
+    lastOffenseHoursAgo: offenses.last_offense_at
+      ? Math.round((Date.now() - new Date(offenses.last_offense_at).getTime()) / 3_600_000)
+      : 0,
+  };
+
+  const { systemPrompt, userPrompt } = buildPermanentBlockReviewPrompt(input);
+  const ai = await generateValidatedAiJson({
     systemPrompt,
     messages: [{ role: 'user', content: userPrompt }],
-    schema: ipThreatDecisionSchema,
+    schema: permanentReviewSchema,
     preferredProvider: 'gemini',
     temperature: 0.1,
   });
 
-  const shouldBan = aiResult.ok
-    ? aiResult.data.decision === 'ban'
-    : totalStrikes >= 3;
-
-  if (!shouldBan) {
-    return;
+  const summary = `${offenses.ban_count} blocks, scopes ${JSON.stringify(offenses.scopes)}`;
+  let reason: string;
+  if (ai.ok) {
+    if (!ai.data.permanent || ai.data.confidence < PERMANENT_CONFIDENCE_THRESHOLD) return;
+    reason = `AI recommends a permanent block (${Math.round(ai.data.confidence * 100)}% sure): ${ai.data.reason}`;
+  } else {
+    // AI unavailable: repeated offenses after several blocks still deserve a human look.
+    reason = `Repeated abuse after ${offenses.ban_count} temporary blocks. Review recommended.`;
   }
 
-  const banHours = aiResult.ok ? aiResult.data.banHours : 24;
-  const expiresAt =
-    banHours !== null
-      ? new Date(Date.now() + banHours * 60 * 60 * 1000).toISOString()
-      : null;
-
-  const reason = aiResult.ok
-    ? aiResult.data.reason
-    : `Auto-banned after ${totalStrikes} security strikes (${signal.replace('_', ' ')}).`;
-
-  await admin.from('blocked_ips').upsert(
-    {
-      ip_address: ipAddress,
-      reason,
-      banned_by: aiResult.ok ? 'ai' : 'system',
-      strikes: totalStrikes,
-      is_active: true,
-      banned_at: new Date().toISOString(),
-      expires_at: expiresAt,
+  await admin
+    .from('blocked_ips')
+    .update({
+      permanent_proposed: true,
+      reason: reason.slice(0, 240),
+      evidence: { ...input, summary },
       updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'ip_address' }
-  );
+    })
+    .eq('ip_address', ip);
 }

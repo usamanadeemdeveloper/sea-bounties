@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { getClientIpFromHeaders } from '@/lib/security/ip';
+import { trustOwnerIp } from '@/lib/security/ipThreatAi';
 import { requireAdminSession } from '@/lib/supabase/auth';
 import { getStoreSettings } from '@/features/catalog/repositories/catalog.repository';
 import {
@@ -25,6 +28,10 @@ export default async function AdminPage() {
   const auth = await requireAdminSession();
   if (!auth.authorized) {
     redirect('/admin/login');
+  }
+
+  if (auth.isOwner && !auth.isDemoMode) {
+    await trustOwnerIp(getClientIpFromHeaders(await headers()), auth.email);
   }
 
   const [

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useToast } from '@/components/ui/ToastContext';
 import type { DeliveryZone } from '@/features/catalog/types/catalog.types';
 import { useCart } from '@/features/cart/hooks/useCart';
 import { computeDeliveryFeePkr } from '@/features/cart/services/cart.service';
@@ -13,6 +14,7 @@ const INITIAL_STATE: OrderActionState = { status: 'idle' };
 export function useCheckoutForm(zones: DeliveryZone[], initialZoneId?: string) {
   const router = useRouter();
   const { items, subtotalPkr, clearCart } = useCart();
+  const { showToast } = useToast();
 
   const [state, formAction, isPending] = useActionState(createOrderAction, INITIAL_STATE);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -53,6 +55,12 @@ export function useCheckoutForm(zones: DeliveryZone[], initialZoneId?: string) {
       router.push(`/orders/${state.orderCode}`);
     }
   }, [state.status, state.orderCode, clearCart, router]);
+
+  useEffect(() => {
+    if (state.status === 'error' && state.code === 'RATE_LIMITED' && state.message) {
+      showToast(state.message, 'warning');
+    }
+  }, [state, showToast]);
 
   return {
     items,

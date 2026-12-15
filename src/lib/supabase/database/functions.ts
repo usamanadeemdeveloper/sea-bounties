@@ -42,3 +42,28 @@ export interface UpdateOrderStatusAtomicFn {
         restocked: boolean;
     }[];
 }
+
+export interface RecordIpOffenseFn {
+    Args: {
+        p_ip: string;
+        p_scope: string;
+        p_signal: string;
+    };
+    Returns: {
+        action: 'none' | 'warn' | 'final_warn' | 'ban';
+        level: number;
+        retry_seconds: number | null;
+        needs_review: boolean;
+    };
+}
+
+export interface CheckRateLimitV2Fn {
+    Args: {
+        p_rate_key: string;
+        p_max_attempts: number;
+        p_window_seconds: number;
+        p_ip?: string | null;
+        p_scope?: string | null;
+    };
+    Returns: boolean;
+}

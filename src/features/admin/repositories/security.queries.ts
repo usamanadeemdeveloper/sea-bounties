@@ -1,7 +1,7 @@
 export const SECURITY_TABLES = {
   blockedIps: {
     table: 'blocked_ips',
-    select: 'ip_address, reason, banned_by, strikes, is_active, banned_at, expires_at',
+    select: 'ip_address, reason, banned_by, strikes, is_active, banned_at, expires_at, level, permanent_proposed',
     orderBy: 'banned_at',
     limit: 100,
   },

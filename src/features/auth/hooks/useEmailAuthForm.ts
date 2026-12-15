@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { isCaptchaConfigured, isCaptchaError } from '../lib/captcha';
+import { useAuthAbuseReporter } from './useAuthAbuseReporter';
 
 export type EmailAuthMode = 'signin' | 'signup' | 'magic' | 'reset';
 
@@ -16,6 +17,7 @@ interface UseEmailAuthFormParams {
 export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) {
   const { t } = useLocale();
   const router = useRouter();
+  const reportAbuse = useAuthAbuseReporter();
   const [mode, setMode] = useState<EmailAuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,8 +61,13 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
 
       // Supabase verifies this single-use token itself (Auth > Attack Protection).
       const captchaToken = turnstileToken || undefined;
-      const authError = (error: { code?: string; message?: string }, fallback: string) =>
+      const authError = (
+        error: { code?: string; message?: string; status?: number },
+        fallback: string
+      ) => {
+        reportAbuse(error, isCaptchaError(error));
         onError(isCaptchaError(error) ? t.auth.humanCheckError : error.message || fallback);
+      };
 
       setIsPending(true);
       try {
@@ -140,7 +147,7 @@ export function useEmailAuthForm({ safeNext, onError }: UseEmailAuthFormParams) 
         setResetSignal((n) => n + 1);
       }
     },
-    [email, mode, needsPassword, onError, password, router, safeNext, t.auth, turnstileToken]
+    [email, mode, needsPassword, onError, password, reportAbuse, router, safeNext, t.auth, turnstileToken]
   );
 
   return {

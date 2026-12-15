@@ -2,9 +2,10 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { after } from 'next/server';
 import { isCaptchaConfigured } from '@/features/auth/lib/captcha';
-import { recordSecurityStrikeAndTriage } from '@/lib/security/ipThreatAi';
+import { getClientIpFromHeaders } from '@/lib/security/ip';
+import { recordSecurityStrikeAndTriage, trustOwnerIp } from '@/lib/security/ipThreatAi';
+import { describeLadderOutcome } from '@/lib/security/ladderMessages';
 import { checkAdminLoginRateLimit } from '@/lib/security/rateLimit';
 import { adminLoginSchema, type AdminActionState } from '../schemas/admin.schema';
 import { authenticateAdmin, signOutAdmin } from '../services/adminAuth.service';
@@ -14,13 +15,13 @@ export async function loginAdminAction(
   formData: FormData
 ): Promise<AdminActionState> {
   const reqHeaders = await headers();
-  const clientIp = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown-ip';
-  const userAgent = reqHeaders.get('user-agent');
-  const allowed = await checkAdminLoginRateLimit(clientIp);
-  if (!allowed) {
+  const clientIp = getClientIpFromHeaders(reqHeaders);
+  const limit = await checkAdminLoginRateLimit({ ip: clientIp });
+  if (!limit.allowed) {
     return {
       status: 'error',
-      message: 'Too many login attempts. Please wait 10 minutes before trying again.',
+      code: 'RATE_LIMITED',
+      message: limit.message ?? 'Too many login attempts. Please wait 10 minutes before trying again.',
     };
   }
 
@@ -48,18 +49,20 @@ export async function loginAdminAction(
   });
   if (!result.ok) {
     if (result.captchaFailed) {
-      after(async () => {
-        await recordSecurityStrikeAndTriage({
-          ipAddress: clientIp,
-          scope: 'admin_login',
-          signal: 'turnstile_failed',
-          userAgent,
-        });
+      const outcome = await recordSecurityStrikeAndTriage({
+        ipAddress: clientIp,
+        scope: 'admin_login',
+        signal: 'turnstile_failed',
       });
+      const notice = describeLadderOutcome(outcome);
+      if (notice) {
+        return { status: 'error', code: 'RATE_LIMITED', message: notice };
+      }
     }
     return result.state;
   }
 
+  await trustOwnerIp(clientIp, result.email);
   redirect('/admin');
 }
 

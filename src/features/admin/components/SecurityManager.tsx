@@ -22,6 +22,7 @@ export function SecurityManager({ security }: SecurityManagerProps) {
     setBanDialogOpen,
     prefillIp,
     unbanForm,
+    reviewForm,
     activeBans,
     openBanDialog,
   } = useSecurityManager(security);
@@ -34,7 +35,7 @@ export function SecurityManager({ security }: SecurityManagerProps) {
             IP &amp; Bot Security ({activeBans.length} active bans)
           </h2>
           <p className="text-xs text-ocean-900/70">
-            AI automatically triages repeated rate-limit breaches, Turnstile failures, and timing anomalies. Unban any IP anytime.
+            Repeat offenders get a warning, a final warning, then timed blocks of 15 minutes, 24 hours and 7 days. A permanent block only happens when you approve it below. Unblock any IP anytime.
           </p>
         </div>
         <Button
@@ -75,6 +76,8 @@ export function SecurityManager({ security }: SecurityManagerProps) {
             now={now}
             unbanAction={unbanForm.formAction}
             isUnbanPending={unbanForm.isPending}
+            reviewAction={reviewForm.formAction}
+            isReviewPending={reviewForm.isPending}
           />
         </TabsContent>
         <TabsContent value="strikes">

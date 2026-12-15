@@ -1,6 +1,7 @@
 'use server';
 
 import { headers } from 'next/headers';
+import { getClientIpFromHeaders } from '@/lib/security/ip';
 import {
   type AuthTurnstileScope,
   verifyHumanTurnstileCheck,
@@ -11,7 +12,7 @@ export async function verifyAuthTurnstileAction(input: {
   scope: AuthTurnstileScope;
 }): Promise<{ ok: boolean; error?: string }> {
   const reqHeaders = await headers();
-  const clientIp = reqHeaders.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown-ip';
+  const clientIp = getClientIpFromHeaders(reqHeaders);
   const userAgent = reqHeaders.get('user-agent');
 
   return verifyHumanTurnstileCheck({

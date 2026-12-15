@@ -3,6 +3,7 @@ import { Noto_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 import './globals.css';
 import { RootClientShell } from '@/components/layout/RootClientShell';
+import { SecurityNoticeListener } from '@/components/security/SecurityNoticeListener';
 import { ToastProvider } from '@/components/ui/ToastContext';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { getSiteUrl } from '@/lib/config/site';
@@ -57,6 +58,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <ToastProvider>
               {children}
               <RootClientShell locale={locale} />
+              <SecurityNoticeListener />
             </ToastProvider>
           </TooltipProvider>
         </LocaleProvider>

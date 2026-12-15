@@ -182,6 +182,11 @@ export const unbanIpSchema = z.object({
   ipAddress: z.string().trim().min(3).max(64),
 });
 
+export const reviewPermanentBlockSchema = z.object({
+  ipAddress: z.string().trim().min(3).max(64),
+  decision: z.enum(['approve', 'dismiss']),
+});
+
 export interface AdminActionState {
   status: 'idle' | 'success' | 'error';
   code?: ErrorCode;

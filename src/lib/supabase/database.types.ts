@@ -8,7 +8,9 @@ import type {
 import type { DeliverySlotsTable, DeliveryZonesTable } from './database/delivery.tables';
 import type {
   CheckCheckoutRateLimitFn,
+  CheckRateLimitV2Fn,
   CreateOrderAtomicFn,
+  RecordIpOffenseFn,
   UpdateOrderStatusAtomicFn,
 } from './database/functions';
 import type {
@@ -17,7 +19,12 @@ import type {
 } from './database/notifications.tables';
 import type { OrderItemsTable, OrdersTable } from './database/orders.tables';
 import type { PaymentMethodsTable } from './database/payments.tables';
-import type { BlockedIpsTable, CheckoutRateLimitsTable } from './database/security.tables';
+import type {
+  BlockedIpsTable,
+  CheckoutRateLimitsTable,
+  IpOffensesTable,
+  TrustedIpsTable,
+} from './database/security.tables';
 import type { StoreSettingsTable } from './database/settings.tables';
 import type { CustomerPreferencesView } from './database/views';
 
@@ -48,12 +55,16 @@ export interface Database {
       notification_logs: NotificationLogsTable;
       checkout_rate_limits: CheckoutRateLimitsTable;
       blocked_ips: BlockedIpsTable;
+      ip_offenses: IpOffensesTable;
+      trusted_ips: TrustedIpsTable;
     };
     Views: {
       customer_preferences_view: CustomerPreferencesView;
     };
     Functions: {
       check_checkout_rate_limit: CheckCheckoutRateLimitFn;
+      check_rate_limit_v2: CheckRateLimitV2Fn;
+      record_ip_offense: RecordIpOffenseFn;
       create_order_atomic: CreateOrderAtomicFn;
       update_order_status_atomic: UpdateOrderStatusAtomicFn;
     };

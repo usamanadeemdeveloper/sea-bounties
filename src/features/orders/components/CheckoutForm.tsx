@@ -309,7 +309,7 @@ export function CheckoutForm({
               </Alert>
             )}
 
-            <TurnstileWidget />
+            <TurnstileWidget resetSignal={state} />
 
             <Button
               type="submit"

@@ -25,14 +25,14 @@ export const POST = withApiHandler(API_ROUTE_POLICIES.aiVoice, async ({ req, cli
       throw new UnauthorizedError('Admin session required.');
     }
 
-    const allowed = await checkAiAdminRateLimit(auth.email ?? clientIp);
-    if (!allowed) {
-      throw new RateLimitError('Too many voice requests. Wait a moment.');
+    const limit = await checkAiAdminRateLimit({ ip: clientIp, subject: auth.email });
+    if (!limit.allowed) {
+      throw new RateLimitError(limit.message ?? 'Too many voice requests. Wait a moment.');
     }
   } else {
-    const allowed = await checkAiSupportRateLimit(clientIp);
-    if (!allowed) {
-      throw new RateLimitError('Too many voice requests. Wait a moment.');
+    const limit = await checkAiSupportRateLimit({ ip: clientIp });
+    if (!limit.allowed) {
+      throw new RateLimitError(limit.message ?? 'Too many voice requests. Wait a moment.');
     }
   }
 

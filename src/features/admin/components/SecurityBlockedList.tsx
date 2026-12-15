@@ -11,6 +11,8 @@ interface SecurityBlockedListProps {
   now: number;
   unbanAction: (payload: FormData) => void;
   isUnbanPending: boolean;
+  reviewAction: (payload: FormData) => void;
+  isReviewPending: boolean;
 }
 
 export function SecurityBlockedList({
@@ -18,6 +20,8 @@ export function SecurityBlockedList({
   now,
   unbanAction,
   isUnbanPending,
+  reviewAction,
+  isReviewPending,
 }: SecurityBlockedListProps) {
   if (blockedIps.length === 0) {
     return (
@@ -37,12 +41,16 @@ export function SecurityBlockedList({
         now={now}
         unbanAction={unbanAction}
         isUnbanPending={isUnbanPending}
+        reviewAction={reviewAction}
+        isReviewPending={isReviewPending}
       />
       <SecurityBlockedTable
         blockedIps={blockedIps}
         now={now}
         unbanAction={unbanAction}
         isUnbanPending={isUnbanPending}
+        reviewAction={reviewAction}
+        isReviewPending={isReviewPending}
       />
     </div>
   );

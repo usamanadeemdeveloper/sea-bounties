@@ -16,9 +16,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { TurnstileWidget } from '@/components/security/TurnstileWidget';
+import { useAuthAbuseReporter } from '@/features/auth/hooks/useAuthAbuseReporter';
 import { isCaptchaConfigured, isCaptchaError } from '@/features/auth/lib/captcha';
 
 export function ForgotPasswordForm() {
+  const reportAbuse = useAuthAbuseReporter();
   const [email, setEmail] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [isPending, setIsPending] = useState(false);
@@ -49,6 +51,7 @@ export function ForgotPasswordForm() {
       });
 
       if (resetError) {
+        reportAbuse(resetError, isCaptchaError(resetError));
         setError(
           isCaptchaError(resetError)
             ? 'Please complete the human verification check.'

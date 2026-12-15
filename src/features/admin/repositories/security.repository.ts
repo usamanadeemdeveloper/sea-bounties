@@ -1,5 +1,5 @@
 import { toAppError } from '@/lib/errors/appError';
-import { getSupabaseClient, updateWhere, upsertRow } from '@/lib/supabase/query';
+import { deleteWhere, getSupabaseClient, updateWhere, upsertRow } from '@/lib/supabase/query';
 import type { BlockedIpEntry, RateLimitWatchEntry } from '../types/security.types';
 import { SECURITY_TABLES } from './security.queries';
 
@@ -43,6 +43,8 @@ export async function getSecurityRecords(): Promise<{
     isActive: row.is_active,
     bannedAt: row.banned_at,
     expiresAt: row.expires_at,
+    level: row.level,
+    permanentProposed: row.permanent_proposed,
   }));
 
   const flaggedIps: RateLimitWatchEntry[] = (flaggedRes.data ?? []).map((row) => ({
@@ -78,6 +80,7 @@ export async function upsertBlockedIpRecord({
       is_active: true,
       banned_at: now,
       expires_at: expiresAt,
+      permanent_proposed: false,
       updated_at: now,
     },
     onConflict: 'ip_address',
@@ -94,11 +97,21 @@ export async function unbanIpRecord(ipAddress: string) {
     values: {
       is_active: false,
       expires_at: now,
+      permanent_proposed: false,
+      level: 0,
       updated_at: now,
     },
     eq: { ip_address: ipAddress },
     client: 'server',
     context: 'unbanIpRecord:blockedIps',
+  });
+
+  // Forget the offense history so the ladder starts again from a plain warning.
+  await deleteWhere({
+    table: 'ip_offenses',
+    eq: { ip_address: ipAddress },
+    client: 'server',
+    context: 'unbanIpRecord:offenses',
   });
 
   await updateWhere({
@@ -111,5 +124,34 @@ export async function unbanIpRecord(ipAddress: string) {
     eq: { ip_address: ipAddress },
     client: 'server',
     context: 'unbanIpRecord:rateLimits',
+  });
+}
+
+export async function approvePermanentBlockRecord(ipAddress: string) {
+  const now = new Date().toISOString();
+  await updateWhere({
+    table: SECURITY_TABLES.blockedIps.table,
+    values: {
+      is_active: true,
+      expires_at: null,
+      banned_by: 'admin',
+      level: 6,
+      permanent_proposed: false,
+      reason: 'Permanent block approved by the owner after repeated abuse.',
+      updated_at: now,
+    },
+    eq: { ip_address: ipAddress },
+    client: 'server',
+    context: 'approvePermanentBlockRecord',
+  });
+}
+
+export async function dismissPermanentProposalRecord(ipAddress: string) {
+  await updateWhere({
+    table: SECURITY_TABLES.blockedIps.table,
+    values: { permanent_proposed: false, updated_at: new Date().toISOString() },
+    eq: { ip_address: ipAddress },
+    client: 'server',
+    context: 'dismissPermanentProposalRecord',
   });
 }

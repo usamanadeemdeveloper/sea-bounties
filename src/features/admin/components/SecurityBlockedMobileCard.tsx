@@ -4,12 +4,15 @@ import { formatBanExpiry, isBanCurrentlyActive } from '../lib/securityFormatters
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/card';
+import { PermanentBlockReview } from './PermanentBlockReview';
 
 interface SecurityBlockedMobileCardProps {
   entry: BlockedIpEntry;
   now: number;
   unbanAction: (payload: FormData) => void;
   isUnbanPending: boolean;
+  reviewAction: (payload: FormData) => void;
+  isReviewPending: boolean;
 }
 
 export function SecurityBlockedMobileCard({
@@ -17,6 +20,8 @@ export function SecurityBlockedMobileCard({
   now,
   unbanAction,
   isUnbanPending,
+  reviewAction,
+  isReviewPending,
 }: SecurityBlockedMobileCardProps) {
   const active = isBanCurrentlyActive(entry, now);
 
@@ -40,8 +45,16 @@ export function SecurityBlockedMobileCard({
         </p>
 
         <div className="flex items-center justify-between gap-2 text-xs text-ocean-900/65">
-          <span>{entry.strikes} strikes</span>
+          <span>Level {entry.level || entry.strikes}</span>
         </div>
+
+        {active && entry.permanentProposed && (
+          <PermanentBlockReview
+            ipAddress={entry.ipAddress}
+            reviewAction={reviewAction}
+            isPending={isReviewPending}
+          />
+        )}
 
         {active && (
           <form action={unbanAction}>

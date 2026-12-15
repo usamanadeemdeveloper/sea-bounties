@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { TurnstileWidget } from '@/components/security/TurnstileWidget';
 import { signUpWithPhonePasswordAction } from '../actions/phoneAuth.action';
 import { isCaptchaConfigured, isCaptchaError } from '../lib/captcha';
+import { useAuthAbuseReporter } from '../hooks/useAuthAbuseReporter';
 import { normalizePkPhoneToE164, phoneToSyntheticEmail } from '../lib/phoneAuth';
 
 interface PhonePasswordFormProps {
@@ -21,6 +22,7 @@ interface PhonePasswordFormProps {
 export function PhonePasswordForm({ safeNext, onError }: PhonePasswordFormProps) {
   const { t } = useLocale();
   const router = useRouter();
+  const reportAbuse = useAuthAbuseReporter();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [phoneInput, setPhoneInput] = useState('');
   const [password, setPassword] = useState('');
@@ -74,6 +76,7 @@ export function PhonePasswordForm({ safeNext, onError }: PhonePasswordFormProps)
       });
 
       if (error) {
+        reportAbuse(error, isCaptchaError(error));
         onError(isCaptchaError(error) ? t.auth.humanCheckError : t.auth.invalidCredentialsError);
         return;
       }
