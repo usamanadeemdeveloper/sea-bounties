@@ -145,6 +145,15 @@ export function updateCatchBatchById(id: string, values: Tables['daily_batches']
   return updateById({ table: CATALOG_TABLES.batches.table, id, values, client: 'server' });
 }
 
+export function findCatchBatchStockById(id: string) {
+  return fetchSingleRow<{ total_grams: number; remaining_grams: number }>({
+    table: CATALOG_TABLES.batches.table,
+    select: 'total_grams, remaining_grams',
+    eq: { id },
+    client: 'server',
+  });
+}
+
 export function insertCategory(values: Tables['categories']['Insert']) {
   return insertRow({ table: CATALOG_TABLES.categories.table, values, client: 'server' });
 }
