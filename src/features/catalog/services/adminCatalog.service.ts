@@ -1,5 +1,6 @@
 import { after } from 'next/server';
 import {
+  findCatchBatchStockById,
   findPaymentMethodSlugById,
   insertCatchBatch,
   insertCategory,
@@ -56,9 +57,17 @@ export async function updateAdminBatch(data: {
   remainingGrams: number;
   isActive: boolean;
 }) {
+  const stock = await findCatchBatchStockById(data.batchId);
+  // The database keeps remaining <= landed, so a restock above the landed weight raises both.
+  const restockedTotalGrams =
+    stock && data.remainingGrams > stock.total_grams
+      ? stock.total_grams + (data.remainingGrams - stock.remaining_grams)
+      : undefined;
+
   await updateCatchBatchById(data.batchId, {
     price_per_kg_pkr: data.pricePerKgPkr,
     remaining_grams: data.remainingGrams,
+    ...(restockedTotalGrams !== undefined && { total_grams: restockedTotalGrams }),
     is_active: data.isActive,
   });
 
