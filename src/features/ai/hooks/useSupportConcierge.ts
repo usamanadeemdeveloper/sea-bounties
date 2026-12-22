@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_ENDPOINTS } from '@/lib/api/endpoints';
 import { HttpError, httpClient } from '@/lib/api/httpClient';
 import type { AiChatMessage } from '@/lib/ai/provider';
+import { SUPPORT_USER_MESSAGE_MAX_CHARS } from '../constants/supportChat';
 import { SupportConciergeEndpoint } from '../types/ai.types';
 
 const STORAGE_KEY = 'sb_concierge_messages_v1';
@@ -167,7 +168,8 @@ export function useSupportConcierge() {
 
   const sendMessage = useCallback(
     async (customText?: string) => {
-      const text = (customText ?? input).trim();
+      // Voice notes skip the input box, so the limit is applied here too.
+      const text = (customText ?? input).trim().slice(0, SUPPORT_USER_MESSAGE_MAX_CHARS);
       if (!text) return;
       if (!customText) setInput('');
 

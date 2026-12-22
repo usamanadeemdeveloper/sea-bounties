@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  SUPPORT_ASSISTANT_MESSAGE_MAX_CHARS,
+  SUPPORT_USER_MESSAGE_MAX_CHARS,
+} from '@/features/ai/constants/supportChat';
 import { ORDER_STATUSES } from '@/lib/supabase/database.types';
 
 export const copilotMessageSchema = z.object({
@@ -94,10 +98,21 @@ export const speciesAutofillSchema = z.discriminatedUnion('isValidSeafood', [
 export const supportChatRequestSchema = z.object({
   messages: z
     .array(
-      z.object({
-        role: z.enum(['user', 'assistant']),
-        content: z.string().trim().min(1).max(600),
-      })
+      z.discriminatedUnion('role', [
+        z.object({
+          role: z.literal('user'),
+          content: z.string().trim().min(1).max(SUPPORT_USER_MESSAGE_MAX_CHARS),
+        }),
+        z.object({
+          role: z.literal('assistant'),
+          // Shorten instead of rejecting: an earlier AI reply must never block the next question.
+          content: z
+            .string()
+            .trim()
+            .min(1)
+            .transform((content) => content.slice(0, SUPPORT_ASSISTANT_MESSAGE_MAX_CHARS)),
+        }),
+      ])
     )
     .min(1)
     .max(12),

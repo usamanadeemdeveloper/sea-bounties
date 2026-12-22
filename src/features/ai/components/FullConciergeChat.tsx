@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Mic, RotateCcw, Send, Sparkles, Square } from 'lucide-react';
+import { SUPPORT_USER_MESSAGE_MAX_CHARS } from '../constants/supportChat';
 import { useSupportConcierge } from '../hooks/useSupportConcierge';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import { useLocale } from '@/lib/i18n/LocaleContext';
@@ -164,6 +165,7 @@ export function FullConciergeChat() {
         <Input
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          maxLength={SUPPORT_USER_MESSAGE_MAX_CHARS}
           placeholder={
             isRecording
               ? t.concierge.listening
