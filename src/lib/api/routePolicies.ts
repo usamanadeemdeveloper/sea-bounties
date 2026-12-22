@@ -1,3 +1,4 @@
+import { SUPPORT_USER_MESSAGE_MAX_CHARS } from '@/features/ai/constants/supportChat';
 import {
   adminCopilotRequestSchema,
   supportChatRequestSchema,
@@ -27,7 +28,7 @@ export const API_ROUTE_POLICIES = {
       message: 'Please wait a few minutes before sending more messages.',
     },
     bodySchema: supportChatRequestSchema,
-    invalidBodyMessage: 'Message cannot be empty.',
+    invalidBodyMessage: `Please enter a message of up to ${SUPPORT_USER_MESSAGE_MAX_CHARS} characters.`,
     errorContext: 'api/ai/support',
   },
   aiVoice: {
